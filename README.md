@@ -11,7 +11,7 @@ Version 0.95-beta.
 | Download | For |
 | --- | --- |
 | [Transmutation for Mac](https://downloads.jective.nz/Transmutation-0.95.1-beta-mac.dmg) | Mac with Apple silicon, macOS 15 or later |
-| [Transmutation for Windows](https://downloads.jective.nz/Transmutation-0.95-beta-setup.exe) | Windows 10 or 11, 64-bit |
+| [Transmutation for Windows](https://downloads.jective.nz/Transmutation-0.95.1-beta-setup.exe) | Windows 10 or 11, 64-bit |
 | [Sample pack](https://downloads.jective.nz/Transmutation-Sample-Pack-1.0.zip) | Optional: 58 sounds to morph (270 MB) |
 
 The same files, the source archive for this release and the source of the bundled Rubber Band tool are on the [Releases page](https://github.com/jective/transmutation/releases).
