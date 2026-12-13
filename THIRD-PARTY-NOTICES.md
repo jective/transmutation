@@ -10,7 +10,7 @@ files are in `Contents/Resources`, and the Python libraries are in
 directory. For the fonts and htmx on Mac, replace `_internal\` with
 `Contents/Resources/` and use forward slashes.
 
-## Mac audio components · 0.95-beta · 13 December 2026
+## Mac audio components · 0.95.1-beta · 13 December 2026
 
 The pitch tool and its nine libraries are in `vendor/rubberband/mac/`.
 The Intel files came from the local /usr/local Homebrew installation and
@@ -91,7 +91,7 @@ the licence text is the verbatim upstream `LICENSE`.
 
 ## Other Mac native files
 
-The main executable `MacOS/transmutation` contains Transmutation 0.95-beta
+The main executable `MacOS/transmutation` contains Transmutation 0.95.1-beta
 (GPL-3.0-or-later) and the PyInstaller 6.2.0 bootloader (GPL-2.0-or-later
 with the PyInstaller bootloader exception). The Python licence is in
 `python-license/LICENSE.txt`. See each distribution's `.dist-info` directory

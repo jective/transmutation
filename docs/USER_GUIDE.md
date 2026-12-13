@@ -2,7 +2,7 @@
 
 **Spectral audio morphing — user guide**
 
-Version 0.95-beta · Copyright (C) 2026 Aidan McDonald · GPL-3.0-or-later
+Version 0.95.1-beta · Copyright (C) 2026 Aidan McDonald · GPL-3.0-or-later
 
 ---
 

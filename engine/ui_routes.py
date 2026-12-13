@@ -5024,6 +5024,7 @@ def _play_slot_audition(s, resume=False):
         return False
     try:
         sd.stop()
+        _resync_output_devices(sd)
         sd.play(data, samplerate=int(sr),
                 device=_device_id_for_name(s.get('device_out')), blocking=False)
     except Exception:
@@ -5128,6 +5129,27 @@ def save_stage_2():
                      as_attachment=True, download_name='transmutation_stage2.wav')
 
 
+def _resync_output_devices(sd):
+    """Make PortAudio look at the audio devices again before playback.
+
+    PortAudio reads the device list and the system default output once, when
+    it starts, and never again. Headphones connected after the app opened were
+    therefore invisible to it: "System Default" kept meaning the output that
+    was the default at launch (the built-in speakers), which the volume keys
+    no longer control. Restarting PortAudio is the only way to make it look
+    again. It is only safe with no stream open, so call it after sd.stop().
+    Failure leaves the previous device list in place, which is no worse than
+    not looking."""
+    try:
+        sd._terminate()
+        sd._initialize()
+    except Exception:
+        try:
+            sd._initialize()
+        except Exception:
+            pass
+
+
 def _device_id_for_name(name):
     """Resolve a device name string from the dropdown to a sounddevice id.
     Returns None for 'System Default' so sounddevice picks the OS default."""
@@ -5177,8 +5199,9 @@ def source_play(id):
         # feeds an effects chain rather than a render, so it has no length and
         # correctly gets the unextended source.
         d = _apply_source_edits(d, src, sr=sr, length=s.get('length'))
-        dev_id = _device_id_for_name(s.get('device_out'))
         sd.stop()
+        _resync_output_devices(sd)
+        dev_id = _device_id_for_name(s.get('device_out'))
         sd.play(d.astype(np.float32), samplerate=int(sr),
                 device=dev_id, blocking=False)
     except Exception:
@@ -5233,8 +5256,9 @@ def transport():
                 d, sr = sf.read(_io.BytesIO(audio_bytes))
                 if d.ndim > 1:
                     d = d.mean(axis=1)
-                dev_id = _device_id_for_name(s.get('device_out'))
                 sd.stop()  # cancel any previous playback first
+                _resync_output_devices(sd)
+                dev_id = _device_id_for_name(s.get('device_out'))
                 sd.play(d.astype(np.float32), samplerate=int(sr),
                         device=dev_id, blocking=False)
     except Exception:

@@ -10,7 +10,7 @@ Version 0.95-beta.
 
 | Download | For |
 | --- | --- |
-| [Transmutation for Mac](https://downloads.jective.nz/Transmutation-0.95-beta-mac.dmg) | Mac with Apple silicon, macOS 15 or later |
+| [Transmutation for Mac](https://downloads.jective.nz/Transmutation-0.95.1-beta-mac.dmg) | Mac with Apple silicon, macOS 15 or later |
 | [Transmutation for Windows](https://downloads.jective.nz/Transmutation-0.95-beta-setup.exe) | Windows 10 or 11, 64-bit |
 | [Sample pack](https://downloads.jective.nz/Transmutation-Sample-Pack-1.0.zip) | Optional: 58 sounds to morph (270 MB) |
 

@@ -146,7 +146,7 @@ os.environ.setdefault(
 #
 # NOT the same thing as the preset schema version (app_settings.SCHEMA_VERSION)
 # or the docs' own revision — those move on their own schedules.
-APP_VERSION = '0.95-beta'
+APP_VERSION = '0.95.1-beta'
 
 # ── Audio constants ────────────────────────────────────────────────────────────
 SR_TARGET   = int(os.environ.get('SR_TARGET',  '44100'))   # target sample-rate
