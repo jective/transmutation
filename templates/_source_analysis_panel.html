@@ -1,0 +1,104 @@
+{# ──────────────────────────────────────────────────────────
+   _source_analysis_panel.html · Analyze Sources readout
+   Swapped by /source/analyze and /source/analyze/apply
+   (hx-target="#source-analysis-panel" hx-swap="outerHTML").
+   Context: state.source_analysis (rec | None), analysis_error (str | None).
+─────────────────────────────────────────────────────────── #}
+{% set a = state.source_analysis %}
+{% set _analysis_error = analysis_error if analysis_error is defined else none %}
+<div class="analysis-panel {% if not a and not _analysis_error %}is-empty{% endif %}" id="source-analysis-panel">
+  {% if analysis_error %}
+    <div class="ap-msg warn">⚠ {{ analysis_error }}</div>
+  {% endif %}
+  {% if a %}
+    {% set _conf = a.confidence %}
+    {% set _can_apply = (_conf >= 0.35) and not a.applied %}
+    {% set _primary_code = (state.algorithms | selectattr('engine_key','equalto', a.recommended_algorithms.primary) | map(attribute='code') | first) or a.recommended_algorithms.primary|upper %}
+    <details class="ap-details" open>
+      <summary>
+        <span class="ap-title">ANALYSIS</span>
+        <span class="ap-conf-pill {% if _conf < 0.35 %}warn{% elif _conf < 0.6 %}mid{% else %}ok{% endif %}"
+              title="overall confidence">{{ (_conf * 100)|round|int }}%</span>
+        {% if a.applied %}<span class="ap-applied">APPLIED ✓</span>{% endif %}
+      </summary>
+
+      {# ── Recommended ─────────────────────────────── #}
+      <div class="ap-section">
+        <div class="ap-head">RECOMMENDED</div>
+        {# This grid printed three numbers of which two
+           could be inert. "RECOMMENDED · FFT 4096 · Overlap 4× · Engine GRN"
+           reads as three settings to apply, but GRN's output is bit-identical
+           across the whole FFT and overlap range (measured). The values are
+           still shown, because Apply sets them and they matter the moment the
+           engine changes — they are just marked as not reaching the engine
+           being recommended. #}
+        {% set _rec_key = a.recommended_algorithms.primary %}
+        {% set _rec_fft_inert = _rec_key in (state.engines_ignoring_fft or []) %}
+        {% set _rec_ov_inert  = _rec_key in (state.engines_ignoring_overlap or []) %}
+        <div class="ap-rec-grid">
+          <span class="ap-k">FFT</span><span class="ap-v">{{ a.recommended_fft }}{% if _rec_fft_inert %} <span class="ap-inert" title="{{ _primary_code }} does not read the global FFT — measured bit-identical from 2048 to 65536.">· n/a for {{ _primary_code }}</span>{% endif %}</span>
+          <span class="ap-k">Overlap</span><span class="ap-v">{{ a.recommended_overlap }}×{% if _rec_ov_inert %} <span class="ap-inert" title="{{ _primary_code }} does not read the global overlap — measured bit-identical at 4× and 16×.">· n/a for {{ _primary_code }}</span>{% endif %}</span>
+          <span class="ap-k">Engine</span><span class="ap-v">{{ _primary_code }}</span>
+        </div>
+        {% if a.recommended_algorithms.alternates %}
+          <div class="ap-alts">alt:
+            {% for alt in a.recommended_algorithms.alternates %}
+              {% set _ac = (state.algorithms | selectattr('engine_key','equalto', alt) | map(attribute='code') | first) or alt|upper %}
+              <span class="ap-tag {% if alt in a.experimental_alternates %}exp{% endif %}"
+                    {% if alt in a.experimental_alternates %}title="experimental — try if curious"{% endif %}>{{ _ac }}{% if alt in a.experimental_alternates %}*{% endif %}</span>
+            {% endfor %}
+          </div>
+        {% endif %}
+        {% if a.avoid_algorithms %}
+          <div class="ap-alts avoid">avoid:
+            {% for av in a.avoid_algorithms %}
+              {% set _ac = (state.algorithms | selectattr('engine_key','equalto', av) | map(attribute='code') | first) or av|upper %}
+              <span class="ap-tag">{{ _ac }}</span>
+            {% endfor %}
+          </div>
+        {% endif %}
+      </div>
+
+      {# ── Confidence (per metric) ─────────────────── #}
+      <div class="ap-section">
+        <div class="ap-head">CONFIDENCE</div>
+        <div class="ap-metrics">
+          {% for k, v in a.per_metric_confidence.items() %}
+            <div class="ap-metric">
+              <span class="ap-mk">{{ k }}</span>
+              <span class="ap-bar"><span class="ap-fill" style="width: {{ (v * 100)|round|int }}%;"></span></span>
+            </div>
+          {% endfor %}
+        </div>
+      </div>
+
+      {# ── Mismatch ────────────────────────────────── #}
+      {% set p = a.pair_features %}
+      <div class="ap-section">
+        <div class="ap-head">MISMATCH</div>
+        <div class="ap-rec-grid">
+          <span class="ap-k">Level Δ</span><span class="ap-v">{{ '%.1f'|format(p.rms_diff_db) }} dB</span>
+          <span class="ap-k">Centroid Δ</span><span class="ap-v">{{ p.centroid_diff_hz|round|int }} Hz</span>
+          <span class="ap-k">Pitch</span><span class="ap-v">{{ p.pitch_relation }}</span>
+        </div>
+      </div>
+
+      {# ── Reasons / warnings / prep ───────────────── #}
+      {% if a.reasons %}
+        <div class="ap-notes">{% for r in a.reasons %}<div class="ap-note">{{ r }}</div>{% endfor %}</div>
+      {% endif %}
+      {% for w in a.warnings %}<div class="ap-msg warn">⚠ {{ w }}</div>{% endfor %}
+      {% for s in a.prep_suggestions %}<div class="ap-msg tip">→ {{ s }}</div>{% endfor %}
+
+      {# ── Apply (workspace undo lives in the utility bar) ── #}
+      <div class="ap-actions">
+        <form hx-post="{{ url_for('apply_analysis_recommendation') }}"
+              hx-target="#source-analysis-panel" hx-swap="outerHTML" class="contents-form">
+          <input type="hidden" name="analysis_id" value="{{ a.analysis_id }}">
+          <button type="submit" class="btn sm secondary"
+                  {% if not _can_apply %}disabled title="{% if a.applied %}already applied{% else %}confidence too low to apply{% endif %}"{% endif %}>APPLY</button>
+        </form>
+      </div>
+    </details>
+  {% endif %}
+</div>

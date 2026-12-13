@@ -1,0 +1,64 @@
+{# ──────────────────────────────────────────────────────────
+   _wizard_rail.html · The step rail + mode bar.
+   Each row is a POST /wizard/step jump. ✓ only appears on steps
+   BEHIND the cursor whose requirement is actually met — never ahead
+   of the user. The mode bar forks single ↔ batch.
+─────────────────────────────────────────────────────────── #}
+{% set _mode = state.wizard.mode %}
+{% set _cursor = state.wizard.step %}
+{% set _batch = state.wizard.batch|default({}) %}
+{% set _active_srcs = state.sources | selectattr('is_active') | list | length %}
+
+<div class="seg wiz-mode-bar" role="group" aria-label="Wizard mode">
+  {% for m, label in [('single', 'SINGLE MORPH'), ('batch', 'BATCH')] %}
+  <form method="post" hx-push-url="false" action="{{ url_for('wizard_step') }}"
+        hx-target="#wiz-shell" hx-select="#wiz-shell" hx-swap="outerHTML"
+        hx-sync="#wiz-shell:replace" class="contents-form">
+    <button type="submit" name="mode" value="{{ m }}"
+            class="opt{% if _mode == m %} is-active{% endif %}"
+            aria-pressed="{{ 'true' if _mode == m else 'false' }}">{{ label }}</button>
+  </form>
+  {% endfor %}
+</div>
+
+{% if _mode == 'batch' %}
+  {% set _steps = [
+       (1, 'Load',    'pick 2–10 files · even'),
+       (2, 'Matches', 'auto-paired + engine'),
+       (3, 'Curves',  'the morph shapes'),
+       (4, 'Render',  'queue · progress')] %}
+  {% set _met = {1: (_batch.files|default([]))|length >= 2,
+                 2: (_batch.pairs|default([]))|length > 0,
+                 3: (_batch.envs|default([]))|length > 0,
+                 4: false} %}
+{% else %}
+  {% set _steps = [
+       (1, 'Sources',   'load two sounds'),
+       (2, 'Character', 'how they merge'),
+       (3, 'Shape',     'the morph curve'),
+       (4, 'Render',    'hear the morph'),
+       (5, 'Effects',   'finish the sound')] %}
+  {% set _met = {1: _active_srcs >= 2, 2: true, 3: true,
+                 4: state.stage1.ready, 5: stage2.ready} %}
+{% endif %}
+
+{% for n, title, blurb in _steps %}
+<form method="post" hx-push-url="false" action="{{ url_for('wizard_step') }}"
+      hx-target="#wiz-shell" hx-select="#wiz-shell" hx-swap="outerHTML"
+      hx-sync="#wiz-shell:replace" class="contents-form">
+  <button type="submit" name="step" value="{{ n }}"
+          class="wiz-step{% if n == _cursor %} is-active{% elif n < _cursor and _met[n] %} is-done{% endif %}">
+    <span class="puck">{{ '✓' if (n < _cursor and _met[n]) else n }}</span>
+    <span class="wiz-step-text">
+      <span class="wiz-step-title">{{ title }}</span>
+      <span class="wiz-step-blurb">{{ blurb }}</span>
+    </span>
+  </button>
+</form>
+{% endfor %}
+{# hx-boost="false" — leave the wizard with a REAL browser navigation so the
+   document URL returns to "/". Paired with the un-boosted ✦ WIZARD entry: both
+   crossings of the studio⇄wizard boundary are full nav, so location.href always
+   matches the visible view and referrer/HX-Refresh contracts stay correct. #}
+<a class="wiz-exit" href="{{ url_for('morph') }}" hx-boost="false"
+   title="Leave the wizard — everything you set here is already live in the studio">⇱ open in the studio</a>

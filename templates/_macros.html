@@ -1,0 +1,270 @@
+{# ──────────────────────────────────────────────────────────
+   _macros.html · shared building blocks
+─────────────────────────────────────────────────────────── #}
+
+{# panel head ─────────────────────────────────────────────── #}
+{% macro panel_head(num, title, hint='', extra='', fold=false, step='', info='', info_href='') %}
+<div class="panel-head">
+  {# Workflow panels (step=...) swap the numeral for a
+     status puck: hollow (later) → accent ring (next) → filled ✓ (done).
+     Driven by the coach model; needs a `with context` import.
+     Panels without step= keep their numeral. #}
+  {% if step and coach is defined %}
+    {% set _st = coach.steps | selectattr('key', 'equalto', step)
+                 | map(attribute='status') | first | default('idle') %}
+    <span class="step-puck is-{{ _st }}"
+          title="{{ (title ~ ' · ') if title else '' }}{{ 'done' if _st == 'done' else ('next' if _st == 'now' else 'later') }}">{{ '✓' if _st == 'done' else '' }}</span>
+  {% else %}
+  <span class="num">{{ num }}</span>
+  {% endif %}
+  <span class="title">{{ title }}</span>
+  {% if hint %}<span class="hint">{{ hint }}</span>{% endif %}
+  {# Panel info behind an icon, not inline prose. #}
+  {# 2026-08-11 — was aria-label="Info" on every panel. With a dot on most
+     panels a screen reader announced the same word six times with nothing to
+     tell them apart; the name now carries the panel. #}
+  {# 2026-08-11 — owner: "one paragraph … and point at the helpfile". `info`
+     stays PLAIN TEXT (the popover writes it with textContent, which is why the
+     guide cannot inject markup into the app), so a link inside it would render
+     as literal characters. info_href is a separate attribute the popover turns
+     into a real anchor — see the [data-info] block in app_v2.js. #}
+  {% if info %}<span class="info-dot" tabindex="0" role="button"
+        aria-label="{% if title %}About {{ title }}{% else %}Info{% endif %}"
+        {% if info_href %}data-info-href="{{ info_href }}"{% endif %}
+        data-info="{{ info }}">i</span>{% endif %}
+  {% if extra %}<div class="right">{{ extra|safe }}</div>{% endif %}
+  {# fold=true adds the collapse chevron; the enclosing
+     panel must carry data-foldable="<key>" (app_v2.js persists the set) #}
+  {% if fold %}<button type="button" class="collapse-chev" title="collapse / expand"
+      aria-label="Collapse or expand {{ title }}" aria-expanded="true">⌄</button>{% endif %}
+</div>
+{% endmacro %}
+
+{# numeric input bound to a server param ──────────────────── #}
+{# min_v / max_v default to the field's own SETTER bounds (owner QA
+   2026-08-09). `param_bounds` is keyed by the input's `name`, which is what
+   set_param dispatches on, so a field can never offer a value its own setter
+   will refuse. Before this, agc_atk shipped no `min`: the browser accepted
+   -50, the POST clamped it to 1, and `hx-swap="none"` meant the box was
+   never re-rendered — so it displayed -50 while the engine used 1. Explicit
+   min_v/max_v still win, for the fields whose UI range is deliberately
+   narrower than what the setter tolerates. #}
+{% macro num(name, value, size='inline', step='0.01', disabled=false, min_v=none, max_v=none) %}
+{% set _size = size if size in ['inline', 'compact', 'wide'] else 'inline' %}
+{% set _b = (param_bounds | default({})).get(name) %}
+{% set min_v = min_v if min_v is not none else (_b[0] if _b else none) %}
+{% set max_v = max_v if max_v is not none else (_b[1] if _b else none) %}
+<input class="num-input num-{{ _size }}"
+       name="{{ name }}"
+       aria-label="{{ name|replace('_', ' ') }}"
+       type="number"
+       step="{{ step }}"
+       value="{{ value }}"
+       {% if min_v is not none %}min="{{ min_v }}"{% endif %}
+       {% if max_v is not none %}max="{{ max_v }}"{% endif %}
+       {% if disabled %}disabled{% endif %}
+       hx-post="{{ url_for('set_param') }}"
+       hx-trigger="change"
+       hx-swap="none">
+{% endmacro %}
+
+{# slider — 3-col grid · label · track · value ────────────── #}
+{% macro slider(name, value, label, min=0, max=1, bipolar=false, disabled=false) %}
+{% set pct = ((value - min) / (max - min) * 100)|round(2) %}
+<div class="slider {% if bipolar %}bipolar{% endif %}"
+     data-name="{{ name }}" data-min="{{ min }}" data-max="{{ max }}"
+     {% if disabled %}data-disabled aria-disabled="true"{% endif %}
+     role="slider" tabindex="{{ '-1' if disabled else '0' }}" aria-label="{{ label }}"
+     aria-valuemin="{{ min }}" aria-valuemax="{{ max }}"
+     aria-valuenow="{{ value }}" aria-valuetext="{{ '%.2f' % value }}">
+  <span class="lbl">{{ label }}</span>
+  <div class="track">
+    <div class="fill" style="{% if bipolar %}width: {{ (pct - 50)|abs }}%; left: {{ [50, pct]|min }}%;{% else %}width: {{ pct }}%;{% endif %}"></div>
+    <div class="knob" style="left: {{ pct }}%"></div>
+  </div>
+  <span class="val">{{ '%.2f' % value }}</span>
+</div>
+{% endmacro %}
+
+{# Single ADSR field with slider track LEFT of the number
+   input. Mirrors the .alg-mix-bar pattern from the Algorithms panel
+   so the visual language is consistent. Track width: flex 1 1 auto.
+   Numeric input keeps its drag-number scrubbing (vertical mouse drag
+   on the input itself).
+   Bipolar variant centres the fill on 50% — used for tension fields
+   that range -1..1. #}
+{# `aria` (2026-08-11): the VISIBLE label and the ACCESSIBLE NAME are allowed
+   to differ. The tension pair now both read "TNS" on screen — they sit at
+   either end of the row, under ATK and REL, so the column says which is
+   which — but two inputs sharing the accessible name "TNS" is an a11y
+   regression, so callers pass the long form here. Defaults to `label`, so
+   every other field is unchanged. #}
+{% macro adsr_field(prefix, key, label, value, min_v, max_v, bipolar=false, disabled=false, aria='') %}
+{% set v_clamped = [[value|float, min_v]|max, max_v]|min %}
+{% set _span = [0.000000001, max_v - min_v]|max %}
+{% set pct = ((v_clamped - min_v) / _span * 100)|round(2) %}
+<div class="adsr-field"
+     data-name="{{ prefix }}_{{ key }}"
+     data-min="{{ min_v }}" data-max="{{ max_v }}"
+     {% if bipolar %}data-bipolar="1"{% endif %}>
+  <span class="lbl">{{ label }}</span>
+  <div class="adsr-bar-row">
+    <div class="adsr-bar {% if bipolar %}bipolar{% endif %}">
+      <div class="track">
+        {% if bipolar %}
+        <div class="fill" style="width: {{ (pct - 50)|abs }}%; left: {{ [50, pct]|min }}%;"></div>
+        {% else %}
+        <div class="fill" style="width: {{ pct }}%;"></div>
+        {% endif %}
+      </div>
+    </div>
+    {# type="number" + step="0.01" so the existing drag-number
+       scrubber (which keys off [type="number"]) works on ADSR fields
+       too. Step matches our 2-decimal value formatting. #}
+    <input class="num-input" name="{{ prefix }}_{{ key }}"
+           aria-label="{{ aria or label }}"
+           type="number" step="0.01"
+           min="{{ min_v }}" max="{{ max_v }}"
+           value="{{ '%.2f' % value }}"
+           {% if disabled %}disabled{% endif %}>
+  </div>
+</div>
+{% endmacro %}
+
+{# inline ADSR row (4 fields + tn). Each field now carries a
+   slider track left of its number box. Ranges: atk/dcy/rel are
+   0..max_time seconds (default 5 s, but source ADSR overrides this
+   to source.duration so a 12 s sample can take a longer envelope).
+   sus is 0-1 (level). tension fields are bipolar -1..1. #}
+{# `env_path` (owner QA 2026-07-26): an SVG `d` string in a 100×100 viewBox
+   for the LIVE envelope drawn between the two tension fields. It used to be
+   a CSS clip-path polygon — a fixed schematic that never moved, which the
+   rule's own comment admitted ("A schematic, NOT a plot ... A polygon cannot
+   draw tension, the one thing this row controls"). Callers pass the same
+   path the waveform overlay uses, so the diagram is the envelope that will
+   actually be applied, tension included. Omit it and the row renders exactly
+   as before, minus the schematic. #}
+{% macro adsr_row(prefix, adsr, disabled=false, max_time=5, env_path='') %}
+{% set _mt = max_time if max_time and max_time > 0.5 else 5 %}
+<div class="adsr-row">
+  {{ adsr_field(prefix, 'atk', 'ATK', adsr.atk, 0, _mt, false, disabled) }}
+  {{ adsr_field(prefix, 'dcy', 'DCY', adsr.dcy, 0, _mt, false, disabled) }}
+  {{ adsr_field(prefix, 'sus', 'SUS', adsr.sus, 0, 1, false, disabled) }}
+  {{ adsr_field(prefix, 'rel', 'REL', adsr.rel, 0, _mt, false, disabled) }}
+</div>
+{% if adsr.a_tn is defined or adsr.r_tn is defined %}
+{# Short labels wherever the tension pair sits in a quarter-width column of
+   .adsr-tn's repeat(4, 1fr): "A-Tension" does not fit. Source cards have
+   always been short.
+
+   This is now unconditional. `playback` (the Effects Source
+   card) is gone with the Stage-2 envelope, leaving `filter` as the only
+   non-source caller, and its exemption was justified by a width the FX pane
+   no longer has: the pane renders inside the chain accordion at ~308px of
+   content, so a quarter column is ~77px and the long form does not fit
+   there either.
+
+   Owner 2026-08-11 — the A- / R- prefixes are dropped: the two fields are
+   PINNED to columns 1 and 4, directly under ATK and REL, so the
+   column already says which phase each one bends and the prefix repeats it
+   in the tightest text in the app. The accessible names keep the long form
+   via `aria` — a screen reader gets no column to read. #}
+<div class="adsr-tn">
+  {{ adsr_field(prefix, 'a_tn', 'TNS', adsr.a_tn|default(0), -1, 1, true, disabled, 'Attack tension') }}
+  {{ adsr_field(prefix, 'r_tn', 'TNS', adsr.r_tn|default(0), -1, 1, true, disabled, 'Release tension') }}
+  {# Placed LAST, which is why the two fields' grid pinning moved from
+     :first-child/:last-child to :first-of-type/:last-of-type — an <svg> is
+     not a div, so the fields stay the first and last of their own type and
+     keep columns 1 and 4. aria-hidden: the numbers beside it are the
+     readout, this is the picture. #}
+  {% if env_path %}
+  <svg class="adsr-tn-env" viewBox="0 0 100 100" preserveAspectRatio="none"
+       aria-hidden="true" focusable="false">
+    <path class="adsr-tn-env-fill" d="{{ env_path }} L 100,100 L 0,100 Z" />
+    <path class="adsr-tn-env-line" d="{{ env_path }}" fill="none"
+          vector-effect="non-scaling-stroke" />
+  </svg>
+  {% endif %}
+</div>
+{% endif %}
+{% endmacro %}
+
+{# (the mix_bar slider macro was removed 2026-08-01 with the Advanced
+   blend mixer — its only caller) #}
+
+{# One algorithm param as 3 grid cells (plbl · pval · helper). Sole
+   caller since 2026-08-01 is the picker's selected-engine block; it was
+   factored out when the 3-slot panel shared it. Behaviour identical:
+   same classes, same alg_<CODE>_<key> name, same /set/param hx-post
+   (204, no repaint), same min/max/step → _clamp_alg_param server
+   authority. All four kinds: select · seed · none · number. #}
+{% macro alg_param_cell(code, p, first=false) %}
+  <div class="plbl {% if first %}row-first{% endif %}">{{ p.label }}</div>
+  <div class="pval {% if first %}row-first{% endif %}">
+    {% if p.kind == 'select' %}
+      <select class="input alg-select" name="alg_{{ code }}_{{ p.key }}"
+              aria-label="{{ code }} {{ p.label }}"
+              hx-post="{{ url_for('set_param') }}" hx-trigger="change" hx-swap="none">
+        {% for o in p.options %}<option value="{{ o }}" {% if o == p.value %}selected{% endif %}>{{ o }}</option>{% endfor %}
+      </select>
+    {% elif p.kind == 'seed' %}
+      <span class="seed-row">
+        <button class="chip ghost sm seed-reroll" title="reroll"
+                aria-label="Reroll {{ code }} {{ p.label }}">↻</button>
+        <input class="num-input" name="alg_{{ code }}_{{ p.key }}" value="{{ p.value }}"
+               aria-label="{{ code }} {{ p.label }}"
+               hx-post="{{ url_for('set_param') }}" hx-trigger="change" hx-swap="none">
+      </span>
+    {% elif p.kind == 'none' %}
+      <span class="text-muted">—</span>
+    {% else %}
+      <input class="num-input" type="number" name="alg_{{ code }}_{{ p.key }}" value="{{ p.value }}"
+             aria-label="{{ code }} {{ p.label }}"
+             {% if p.min is defined %}min="{{ p.min }}"{% endif %}
+             {% if p.max is defined %}max="{{ p.max }}"{% endif %}
+             {% if p.step is defined %}step="{{ p.step }}"{% endif %}
+             hx-post="{{ url_for('set_param') }}" hx-trigger="change" hx-swap="none">
+      {# Inline value-tier badge for the heavy per-algo
+         levers. Rendered via the `lever_badge` Jinja global (ONE source of
+         truth, shared with /set/param's OOB live-update). Heavy
+         params get a stable #badge-CODE-key slot; others render nothing. #}
+      {{ lever_badge(code, p.key, p.value) }}
+    {% endif %}
+  </div>
+  {# The helper prose column is gone; its text now
+     lives behind a per-row info-dot that opens a cursor popover (one delegated
+     handler in app_v2.js). No prose renders inline. #}
+  <div class="pinfo {% if first %}row-first{% endif %}">
+    {% if p.helper %}<span class="info-dot" tabindex="0" role="button" aria-label="Info about {{ p.label }}"
+          data-info="{{ p.label }} — {{ p.helper }}">i</span>{% endif %}
+  </div>
+{% endmacro %}
+
+{# ──────────────────────────────────────────────────────────
+   fx_info · the effect's description.
+
+   Each `_fx_pane_*.html` carried its own info-dot inside a `.panel-head`
+   that was removed (name / hint / ENABLED / remove are all duplicated by
+   the chain row above the pane). The DOT is the one thing that was NOT
+   duplicated, and the spec's row snippet reads `item.info`, which does
+   not exist — the fx item dict in ui_state carries code / name / summary
+   / identity / params / readout and no prose. Rather than move six
+   paragraphs of copy into Python, the prose stays in the template layer
+   as one macro the chain row calls. Keyed on `item.code` (never
+   effect_type), so duplicate slots each render their own dot.
+─────────────────────────────────────────────────────────── #}
+{% macro fx_info(item) %}
+{%- if item.code == 'COMPRESSOR' -%}
+Feed-forward compressor with a soft knee. THRESHOLD sets where gain reduction begins; RATIO the amount above it; KNEE softens the onset; ATTACK / RELEASE the envelope timing; AUTO GAIN compensates output level. Auto-gain is {{ 'enabled' if item.params.auto_gain else 'off' }}. GR and make-up are measured on this compressor's own gain computer; ENGAGED is the share of samples it acted on, so a small average with a low engaged figure means occasional deep reduction rather than gentle constant compression. IN and OUT are the whole Stage-2 chain.
+{%- elif item.code == 'FILTER' -%}
+Butterworth filter. MODE picks low/high/band-pass; CUTOFF is the corner frequency; ENV AMT sweeps cutoff by the filter envelope below (in Hz). Q is stored for preset compatibility but is not applied in this beta. SLOPE is fixed, and which slope you get depends on whether the cutoff moves. With a STATIC cutoff the filter runs zero-phase — forward, then backward — giving 24 dB/oct and −6 dB at the corner: no phase shift, at the cost of slight pre-ringing ahead of sharp attacks. Give ENV AMT any non-zero value, or route the mod matrix to cutoff, and it becomes a single forward pass at 12 dB/oct and −3 dB at the corner. Measured, that switch on its own is 12.4 dB brighter at 2 kHz and 24.6 dB at 4 kHz — so the tone opens up as soon as the cutoff starts moving, before the envelope or LFO has swept anywhere.
+{%- elif item.code == 'SATURATION' -%}
+Harmonic saturation. MODE picks the character (tape / tube / clipper); DRIVE the amount of harmonic generation; MIX the wet/dry balance.
+{%- elif item.code == 'REVERB' -%}
+Freeverb-style algorithmic room. ROOM SIZE sets the tail length (≈0.8 s at 0.3 up to >3 s near 1.0); DAMPING absorbs high frequencies in the tail; PRE-DELAY holds the tail back so the dry transient leads; MIX blends dry → wet (1.0 ≈ fully wet, level-matched).
+{%- elif item.code == 'TAPEDELAY' -%}
+Feedback delay line with tape character. TIME sets the echo spacing; FEEDBACK the number of repeats (≤0.95, self-oscillates but saturates rather than blows up); WOW/FLUTTER wanders the play head for pitch drift; TONE dulls each repeat (dark → dubby); DRIVE is the record-amp saturation; MIX blends dry → wet. Offline render — time in ms, no tempo sync.
+{%- elif item.code == 'SUBHARMONIC' -%}
+Tracks the fundamental and adds low-frequency weight. REINFORCE boosts the existing fundamental (tracking resonator); SYNTH adds an oscillator one octave below (f0/2); BOTH does both. AMOUNT is the sub level, TONE the synth oscillator's brightness, MIX the dry → (dry+sub) balance. ATTACK / RELEASE set how fast the sub follows the dry dynamics. Inharmonic / silent passages produce no sub (pitch-confidence gated).
+{%- endif -%}
+{% endmacro %}

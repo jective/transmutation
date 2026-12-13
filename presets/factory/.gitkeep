@@ -1,0 +1,9 @@
+The preset library ships EMPTY (owner ruling 2026-08-10 — "delete all presets,
+ill make my own set for the beta"). These two directories are kept because the
+app and the packaging spec both resolve them: engine/presets.py reads
+PRESET_DIR and FACTORY_DIR, and build/transmutation.spec ships presets/factory
+as a data entry. Deleting the directories, rather than their contents, would
+empty the picker in a frozen build.
+
+presets/         user presets, written by SAVE
+presets/factory/ read-only bundled presets — nothing ships in it today

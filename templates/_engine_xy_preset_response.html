@@ -1,0 +1,35 @@
+{# ──────────────────────────────────────────────────────────
+   _engine_xy_preset_response.html · the answer to POST /set/xy/preset.
+
+   Applying a pad path changes THREE regions of the page, and the route used
+   to answer with only one of them:
+     1. the pad canvas          — swapped normally into #engine-canvas
+     2. the XY automation lanes — out-of-band, below
+     3. the automation toggle   — out-of-band, below
+
+   (2) is the owner's 2026-08-14 report: "4 way presets dont show in the xy
+   automation lanes unless i switch to 2 way and back". (3) is the same defect
+   one control over and was not reported only because it is quieter — applying
+   a path turns xy_automation ON, so the row must start offering DISABLE
+   AUTOMATION, and it did not until something else repainted the page.
+
+   Both OOB targets are always-present WRAPPERS rather than the content itself,
+   because both bodies are conditional: the lanes render nothing before any
+   envelopes exist, and the toggle renders nothing before automation is armed.
+   htmx cannot swap into an element that is not in the document, so swapping
+   the wrapper is what makes the FIRST application work — which is the only
+   case that was actually broken.
+
+   Why not just re-render the whole page (`_resp('morph')`)? Because the wizard
+   posts to the sibling route set_mseg_preset with the same
+   #engine-canvas / innerHTML contract, and a full page swapped into a canvas
+   is a worse failure than the one being fixed. The fragment contract stays;
+   this template widens what the fragment covers.
+─────────────────────────────────────────────────────────── #}
+{% include '_engine_canvas.html' %}
+<div id="xy-pair-slot" class="contents-slot" hx-swap-oob="true">
+  {% include '_engine_xy_pair.html' %}
+</div>
+<span id="xy-automation-slot" class="contents-slot" hx-swap-oob="true">
+  {% include '_engine_xy_automation.html' %}
+</span>

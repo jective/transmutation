@@ -1,0 +1,42 @@
+{# _fx_pane_filter.html · Params → envelope → readout, inside
+   the chain row's accordion pane. Head and response graph deleted. #}
+{% from '_macros.html' import num, adsr_row %}
+
+<form class="fx-pane-form" method="post" hx-push-url="false" action="{{ url_for('set_fx_params', id=item.id) }}"
+      onchange="this.requestSubmit()">
+  <div class="fx-params">
+    <label class="fx-field"><span class="lbl">Mode</span>
+      <div class="v-row"><select name="mode" class="input fx-mode-select" onchange="this.form.requestSubmit()">
+        {% for m in ['lpf', 'hpf', 'bpf'] %}
+          <option value="{{ m }}" {% if item.params.mode == m %}selected{% endif %}>{{ m|upper }}</option>
+        {% endfor %}
+      </select></div></label>
+    <label class="fx-field"><span class="lbl">Cutoff</span>
+      <div class="v-row">{{ num('cutoff', item.params.cutoff, 'wide', '1') }}<span class="fx-unit">Hz</span></div></label>
+    {# The reason this field is dead was carried only
+       by a title on a <div>, which a keyboard user cannot reach at all and
+       a touch user never sees. The disabled input cannot host the
+       explanation either (a disabled control is not focusable), so the dot
+       sits beside the label. Title kept for mouse hover. #}
+    <label class="fx-field"><span class="lbl">Q · reserved<span
+            class="info-dot" tabindex="0" role="button" aria-expanded="false"
+            aria-label="Why Q is disabled"
+            data-info="Stored for preset compatibility but not applied in this beta — the Butterworth filter path has no resonance term. See Annex L3.">i</span></span>
+      <div class="v-row" title="Stored for preset compatibility; not applied in this beta (Butterworth path). See Annex L3.">
+        {{ num('q', item.params.q, 'wide', '0.01', disabled=true) }}</div></label>
+    <label class="fx-field"><span class="lbl">Env Amt</span>
+      <div class="v-row">{{ num('adsr_amount', item.params.adsr_amount, 'wide', '1') }}<span class="fx-unit">Hz</span></div></label>
+  </div>
+
+  <div class="fx-subgroup">
+    <div class="fx-subgroup-title">Filter Envelope</div>
+    {{ adsr_row('filter', item.params.adsr) }}
+  </div>
+
+  <div class="fx-readout">
+    <div class="ro-cell"><span class="k">chain in</span><span class="v">{{ '%.1f' % item.readout.in_db }} dB</span></div>
+    <div class="ro-cell"><span class="k">chain out</span><span class="v">{{ '%.1f' % item.readout.out_db }} dB</span></div>
+    <div class="ro-cell"><span class="k">chain peak</span><span class="v">{{ '%.1f' % item.readout.peak_db }} dB</span></div>
+    <div class="ro-cell"><span class="k">net atten</span><span class="v">{{ '%.1f' % item.readout.atten_db }} dB</span></div>
+  </div>
+</form>

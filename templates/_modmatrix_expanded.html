@@ -1,0 +1,228 @@
+{# ──────────────────────────────────────────────────────────
+   _modmatrix_expanded.html · THE modulation matrix — ONE matrix.
+
+   FX and the modulation matrix share column 3. FX parameters must
+   be available as matrix targets.
+
+   GROUPED BY MODULATOR. Each
+   addressable modulator ({id, kind, spec} in the shared s['modulators']
+   registry) renders ONE header carrying its spec, with its destination
+   rows beneath — N destinations share one LFO/ENV, and editing the spec
+   reaches all of them. Groups are ALPHABETICAL (owner-ruled; the context
+   pre-sorts naturally so 'LFO 2' precedes 'LFO 10'). Audio-envelope routes
+   (A–D, SRC) keep the flat row shape below the modulator groups.
+
+   The LFO rate is in Hz with a LIVE VISIBLE ceiling. The modulation
+   is sampled on each stage's grid (morph: one value per analysis hop; FX:
+   per 512-sample block), so a rate above that grid's Nyquist ALIASES —
+   a physical limit, not a nag. Both ceilings render because one modulator
+   can feed routes in both stores; the render clamps per store and warns.
+
+   ⚠ TWO STORES, ONE SURFACE. `s['modmatrix']` (consumed at stage 1) and
+   `s['fx']['modmatrix']` (consumed at stage 2) stay separate, because they
+   are read at different times by different code — merging the STORES waits
+   on the one-render collapse. What merges here is the
+   surface: one list, one target select spanning both groups. A route's
+   scope is DERIVED from its target, and retargeting across the groups
+   MOVES the route between stores (`set_modroute`), so the select never
+   offers something it would silently refuse. The shared modulator registry
+   is what makes that move safe for synthetic sources.
+
+   Required context: state, fx
+─────────────────────────────────────────────────────────── #}
+<div class="panel-body">
+
+  {% set LFO_WAVES = ['sine', 'triangle', 'saw', 'square', 'sh'] %}
+  {# Audio mod-sources = the ENABLED sources (the render set), in
+     slot/card order, not a hard A/B or A/B/C/D list. #}
+  {% set _enabled_letters = state.sources | selectattr('is_active') | map(attribute='id') | list %}
+
+  {# ── the two target groups. Anything added here MUST also exist in
+       modmatrix.TARGET_RANGES and in ui_routes._MORPH_MOD_TARGETS /
+       _FX_MOD_TARGETS; test_mod_target_options_are_live pins exactly that.
+
+       This closes the "accepted-but-unoffered" gap for the six per-frame
+       ENGINE destinations: the redesign they were
+       waiting on is this template. #}
+  {% set ALG_DEPTH_TARGETS = [
+      ('nmf_timbre_alpha', 'NMF Timbre'),
+      ('nmf_rhythm_alpha', 'NMF Rhythm'),
+      ('trn_warp',     'TRN Warp'),
+      ('stft_power',   'STFT Power'),
+      ('sms_peaks',    'SMS Peaks'),
+      ('sms_res_warp', 'SMS Res Warp'),
+      ('fmt_order',    'FMT Order'),
+      ('erb_reg',      'ERB Reg')
+    ] %}
+  {% if state.channels == 4 %}
+    {% set MORPH_TARGETS = [
+      ('xy_x', 'XY X'),
+      ('xy_y', 'XY Y'),
+      ('amp_amount', 'Amp Amount')
+    ] + ALG_DEPTH_TARGETS %}
+  {% else %}
+    {% set MORPH_TARGETS = [
+      ('morph_alpha', 'Morph Alpha'),
+      ('amp_amount', 'Amp Amount')
+    ] + ALG_DEPTH_TARGETS %}
+  {% endif %}
+  {% set FX_TARGETS = [
+    ('filter_cutoff', 'Filter Cutoff'),
+    ('filter_adsr_amount', 'Filter ADSR Amt'),
+    ('sat_drive', 'Saturation Drive'),
+    ('sat_mix', 'Saturation Mix'),
+    ('comp_threshold', 'Comp Threshold'),
+    ('comp_ratio', 'Comp Ratio'),
+    ('reverb_mix', 'Reverb Mix'),
+    ('delay_mix', 'Delay Mix'),
+    ('delay_feedback', 'Delay Feedback'),
+    ('delay_time_ms', 'Delay Time'),
+    ('delay_tone', 'Delay Tone'),
+    ('sub_amount', 'Sub Amount')
+  ] %}
+
+  {# One list, both stores; each row carries (scope, index) so it posts to
+     its own store's endpoints. #}
+  {% set _rows = [] %}
+  {% for r in state.modmatrix.routes %}
+    {% set _ = _rows.append(('morph', loop.index0, r)) %}
+  {% endfor %}
+  {% for r in fx.modmatrix.routes %}
+    {% set _ = _rows.append(('fx', loop.index0, r)) %}
+  {% endfor %}
+  {% set _mod_ids = state.modulators | map(attribute='id') | list %}
+
+  {# ── one destination row (macro-by-include: same markup for grouped and
+       flat rows, so the two cannot drift) ── #}
+  {% macro dest_row(scope, idx, route) %}
+    {% set ep_set = 'set_modroute'    if scope == 'morph' else 'set_fx_modroute' %}
+    {% set ep_del = 'delete_modroute' if scope == 'morph' else 'delete_fx_modroute' %}
+    {# SRC is the Stage-2 input's own envelope, so it exists only for a
+       route that lands in the FX store. Offering it on a morph route
+       would be a source that modulates nothing — the failure
+       test_rendered_options_are_live was built for. #}
+    {% set MOD_SOURCES = _enabled_letters + (['SRC'] if scope == 'fx' else []) + _mod_ids %}
+    <form class="mod-route-row" method="post" hx-push-url="false" action="{{ url_for(ep_set, i=idx) }}"
+          onchange="this.requestSubmit()">
+      <select name="source" class="input mod-route-select" aria-label="Modulation source">
+        {% for src in MOD_SOURCES %}
+          <option value="{{ src }}" {% if route.source == src %}selected{% endif %}>{{ src }}</option>
+        {% endfor %}
+      </select>
+
+      <span class="mod-route-arrow">▸</span>
+
+      {# Both groups, always. Picking across the divide moves the route to
+         the other store — see set_modroute. #}
+      <select name="target" class="input mod-route-select" aria-label="Modulation target">
+        <optgroup label="Morph">
+          {% for val, label in MORPH_TARGETS %}
+            <option value="{{ val }}" {% if route.target == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </optgroup>
+        <optgroup label="Effects">
+          {% for val, label in FX_TARGETS %}
+            <option value="{{ val }}" {% if route.target == val %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </optgroup>
+      </select>
+
+      {# Bipolar: amount ∈ [-1, 1] — centre 0 = off,
+         right = normal, left = inverted (source rises → target falls). #}
+      <input class="mod-route-amount" type="range" name="amount" min="-1" max="1" step="0.01" value="{{ route.amount }}"
+             aria-label="Modulation depth"
+             title="Modulation depth · 0 = off · right = normal · left = inverted (source rises → target falls)">
+
+      <button type="submit" class="chip ghost sm mod-route-delete"
+              formaction="{{ url_for(ep_del, i=idx) }}"
+              title="remove route" aria-label="Remove modulation route">×</button>
+    </form>
+  {% endmacro %}
+
+  {# ── modulator groups, alphabetical ─────────────── #}
+  <div class="modmatrix-kicker">Modulators</div>
+  <div class="mod-groups">
+    {% for m in state.modulators %}
+      <div class="mod-group">
+        <form class="mod-group-head" method="post" hx-push-url="false"
+              action="{{ url_for('set_modulator', mid=m.id) }}"
+              onchange="this.requestSubmit()">
+          <span class="mod-group-id">{{ m.id }}</span>
+          {% if m.kind == 'lfo' %}
+            {% set spec = m.spec or {} %}
+            <select name="lfo_wave" class="input mod-lfo-wave" title="LFO waveform" aria-label="{{ m.id }} waveform">
+              {% for w in LFO_WAVES %}
+                <option value="{{ w }}" {% if (spec.wave or 'sine') == w %}selected{% endif %}>{{ w }}</option>
+              {% endfor %}
+            </select>
+            {# The two live ceilings live in THIS tooltip as of 2026-08-15.
+               They used to also print as a standalone `.mod-lfo-hz` readout at
+               the end of the row — "≤ 43.07 Hz morph · ≤ 43.07 Hz fx" — which
+               in a 320px column wrapped into four lines of micro-text and broke
+               the row (owner report, and the same complaint for the Nth time).
+               It was a SECOND copy of what this tooltip already said in prose,
+               so the numbers moved into the sentence that was already
+               explaining them, and the duplicate went. Still live (they track
+               FFT and OVERLAP), still one hover away, and `max` below still
+               enforces the FX ceiling in the browser. #}
+            <label class="mod-lfo-field" title="LFO rate in Hz. The modulation is sampled once per analysis frame (morph) or per 512-sample block (FX) — above each grid's ceiling the modulation aliases; the render clamps and warns. Ceilings at the current settings: ≤ {{ state.mod_ceiling_hz.morph }} Hz morph, ≤ {{ state.mod_ceiling_hz.fx }} Hz fx.">
+              <span>Hz</span>
+              <input type="number" name="lfo_rate_hz" class="num-input mod-lfo-num"
+                     min="0" max="{{ state.mod_ceiling_hz.fx }}" step="0.05"
+                     value="{{ spec.rate_hz|default(1.0) }}"
+                     aria-label="{{ m.id }} rate in Hz">
+            </label>
+            <label class="mod-lfo-field" title="Phase offset (0–1 of a cycle)">
+              <span>φ</span>
+              <input type="number" name="lfo_phase" class="num-input mod-lfo-num"
+                     min="0" max="1" step="0.01" value="{{ spec.phase|default(0.0) }}">
+            </label>
+            <button type="submit" name="lfo_bipolar" value="{{ '0' if spec.bipolar|default(true) else '1' }}"
+                    class="chip ghost sm mod-lfo-bip {% if spec.bipolar|default(true) %}is-on{% endif %}"
+                    title="Bipolar: LFO swings both ways around the base value. Off = unipolar (only above base).">±</button>
+          {% else %}
+            {% set ev = m.spec or {} %}
+            {% for fld, lbl, dflt, tip in [('env_attack', 'A', 0.1, 'Attack — fraction of the render to fade in'),
+                                           ('env_decay', 'D', 0.0, 'Decay — fraction of the render'),
+                                           ('env_sustain', 'S', 1.0, 'Sustain level (0–1)'),
+                                           ('env_release', 'R', 0.1, 'Release — fraction of the render to fade out')] %}
+              <label class="mod-lfo-field" title="{{ tip }}">
+                <span>{{ lbl }}</span>
+                <input type="number" name="{{ fld }}" class="num-input mod-lfo-num"
+                       min="0" max="1" step="0.01"
+                       value="{{ ev[fld[4:]]|default(dflt) }}">
+              </label>
+            {% endfor %}
+          {% endif %}
+          <button type="submit" class="chip ghost sm mod-route-delete"
+                  formaction="{{ url_for('delete_modulator', mid=m.id) }}"
+                  title="remove {{ m.id }} and its routes"
+                  aria-label="Remove {{ m.id }} and every route that uses it">×</button>
+        </form>
+        <div class="mod-group-dests">
+          {% for scope, idx, route in _rows if route.source == m.id %}
+            {{ dest_row(scope, idx, route) }}
+          {% endfor %}
+          <a class="chip ghost sm mod-dest-add"
+             href="{{ url_for('add_modroute', source=m.id) }}"
+             title="add a destination driven by {{ m.id }}">+ dest</a>
+        </div>
+      </div>
+    {% endfor %}
+    <div class="mod-route-add-row">
+      <a class="chip mod-route-add" href="{{ url_for('add_modulator', kind='lfo') }}">+ LFO</a>
+      <a class="chip mod-route-add" href="{{ url_for('add_modulator', kind='env') }}">+ ENV</a>
+    </div>
+  </div>
+
+  {# ── audio-envelope routes (A–D, SRC) — flat, as before ── #}
+  <div class="modmatrix-kicker">Source Routes</div>
+  <div class="mod-routes-list">
+    {% for scope, idx, route in _rows if route.source not in _mod_ids %}
+      {{ dest_row(scope, idx, route) }}
+    {% endfor %}
+  </div>
+  <div class="mod-route-add-row">
+    <a class="chip mod-route-add" href="{{ url_for('add_modroute') }}">+ ADD ROUTE</a>
+  </div>
+</div>

@@ -1,0 +1,430 @@
+/* ─────────────────────────────────────────────────────────────
+   TRANSMUTATION · design tokens
+   single source of truth — colors, type, spacing, dimensions
+   The two
+   colour palettes live in [data-theme] blocks on <html>; token
+   NAMES are identical in both so app.css and every template keep
+   working untouched. Non-colour tokens stay in :root.
+   ───────────────────────────────────────────────────────────── */
+
+/* ── the accent slot ────────────────────────────────────
+   --cyan is a ROLE, not a hue: the primary accent.
+     light (Bone & Ember)  #C25A2C   ember
+     dark                  #4DD0E1   teal
+   The name is a fossil from the cyan-first palette. Write specs against
+   the TOKEN — "--cyan border" — never "ember border", or they read as
+   wrong in dark mode and someone hard-codes the hex to make it match.
+   What survives the flip is the relationship: an accent edge means "this
+   control does something different from the neutrals around it" (the REC
+   button, owner 2026-07-25). Same rule for --src-a..d and --warn.
+   ──────────────────────────────────────────────────────────── */
+
+/* ── divider ladder ─────────────────────────────────────
+   Three tiers by ROLE. The rule that keeps them straight:
+   a FILL token is never a line colour.
+     --line    enclosure & dense repeating rows —
+               panel borders, mod-matrix route rows
+     --line-2  zone rule INSIDE a card —
+               GAIN | ADSR | CONFORM banks, cluster function groups
+     --line-3  object seam — card to card, and the hard edge of a bevel
+   A boundary must always outrank the divisions inside it:
+   line-3 > line-2 > line. Audit with:
+     grep -n "border.*--bg-" static/css/app.css
+   ──────────────────────────────────────────────────────────── */
+
+/* ── ink ladder ────────────
+   Four tiers, but only THREE of them are text.
+     --ink     primary copy
+     --ink-2   secondary copy
+     --ink-3   muted copy — the floor for ACTIVE text
+     --ink-4   INACTIVE ONLY: disabled controls, bypassed effects,
+               and non-text fills. Never colour active text with it.
+   --ink-4 measured 2.49:1 (light) / 2.25:1 (dark) against --bg-panel
+   and had drifted onto 37 active-text rules. WCAG 2.1 exempts the
+   inactive case (1.4.3) and nothing else, so it keeps its faintness
+   — that faintness IS the disabled signal — and active text moved to
+   --ink-3.
+   --ink-3 itself only cleared 4.5:1 against --bg-panel and failed on
+   every other surface (3.91 light / 3.45 dark on --bg-panel-2), so
+   both values were nudged one step toward the ink until the WORST
+   background passes: light 4.68, dark 4.59. Audit with:
+     python3 -m unittest tests.test_ui_a11y_sprint
+   ──────────────────────────────────────────────────────────── */
+
+[data-theme="light"] {           /* BONE & EMBER */
+  --bg-page:        #F4EFE7;
+  --bg-panel:       #FBF6EE;
+  --bg-panel-2:     #ECE4D6;
+  --bg-rail:        #EEE7DC;
+  --bg-input:      #EFE7D9;
+  --bg-input-hover: #E6DBC7;
+
+  --line:           #DCD1BD;
+  --line-2:         #C8B9A0;
+  --line-3:         #B8A685;
+
+  --ink:            #2B241C;
+  --ink-2:          #5F5647;
+  --ink-3:          #6D6352;   /* was #7A6F5C — see the ink ladder note */
+  --ink-4:          #A89D88;
+
+  /* primary = EMBER (names kept — "cyan" is the primary-accent slot) */
+  --cyan:           #C25A2C;
+  --cyan-2:         #A8481F;
+  --cyan-dim:       #8B3A14;
+  --cyan-wash:      rgba(194, 90, 44, 0.12);
+  --cyan-glow:      rgba(194, 90, 44, 0.28);
+  --cyan-ink:       #FBF6EE;
+
+  --src-a:          #C25A2C;
+  --src-b:          #1F7A6F;
+  --src-c:          #8558C9;
+  --src-d:          #4F8A3E;
+
+  --fx-reverb:      #2E8C7F;
+  --fx-tape:        #C0577E;
+  --fx-sub:         #9A7B12;
+
+  --warn:           #B26A15;
+  --warn-wash:      rgba(178, 106, 21, 0.12);
+  --warn-glow:      rgba(178, 106, 21, 0.26);
+  --warn-ink:       #FBF6EE;
+  --danger:         #B23B2F;
+  --ok:             #3C7A32;
+
+  /* on paper, neon glows read as smudges — hairline + soft shadow */
+  --glow-cyan: 0 0 0 1px var(--cyan), 0 1px 2px rgba(43, 36, 28, 0.10);
+  --glow-warn: 0 0 0 1px var(--warn), 0 1px 2px rgba(43, 36, 28, 0.10);
+
+  /* step 2 sweep — former app.css/template hard-coded literals */
+  --grid-tint:     #E2D7C2;                   /* plot/pad grid lines  */
+  --warn-line:     #D3B383;                   /* warn panel border    */
+  --danger-wash:   rgba(178, 59, 47, 0.14);   /* clipping inset tint  */
+  --trim-scrim:    rgba(251, 246, 238, 0.68); /* trimmed-out waveform */
+  --pad-puck:      #2B241C;                   /* XY pad puck fill     */
+  --pad-puck-glow: rgba(43, 36, 28, 0.30);
+  --pad-puck-ring: rgba(251, 246, 238, 0.65);
+  /* The modal scrim. A veil DARKENS the page behind a dialog in
+     both themes, so it cannot be a token that inverts with the palette. The
+     spec specified --pad-puck-glow, which is rgba(255,255,255,0.5) in dark:
+     it would brighten the app instead of receding it. --trim-scrim is the
+     other near-miss — it fades toward the PAGE colour (near-white on light),
+     which is right for greying out a trimmed waveform and wrong for a veil. */
+  --scrim:         rgba(43, 36, 28, 0.42);
+  --hatch-tint:    rgba(200, 185, 160, 0.25); /* disabled hatch bar   */
+  /* elevation shadows — warm ink-tinted so they read soft on bone */
+  --shadow-1:      0 6px 18px rgba(43, 36, 28, 0.14);
+  --shadow-2:      0 30px 80px rgba(43, 36, 28, 0.20);
+  --danger-line:   #CDA59E;                   /* danger button border */
+  --danger-ink:    #FBF6EE;                   /* text on danger fill  */
+  --src-c-ink:     #FBF6EE;                   /* text on src-c fill   */
+  --src-d-ink:     #FBF6EE;                   /* text on src-d fill   */
+}
+
+[data-theme="dark"] {            /* CURRENT BUILD — values unchanged */
+  --bg-page:        #0B1118;
+  --bg-panel:       #131C28;
+  --bg-panel-2:     #182333;
+  --bg-rail:        #0F1721;
+  --bg-input:       #0E1620;
+  --bg-input-hover: #142130;
+
+  --line:           #243246;
+  --line-2:         #2E405B;
+  --line-3:         #3A4E6E;
+
+  --ink:            #D6DDE7;
+  --ink-2:          #9AA6B7;
+  --ink-3:          #7E8BA1;   /* was #6B7689 — see the ink ladder note */
+  --ink-4:          #4B5466;
+
+  --cyan:           #4DD0E1;
+  --cyan-2:         #5FE0F0;
+  --cyan-dim:       #2B6F7A;
+  --cyan-wash:      rgba(77, 208, 225, 0.10);
+  --cyan-glow:      rgba(77, 208, 225, 0.35);
+  --cyan-ink:       #07111A;
+
+  --src-a:          #4DD0E1;
+  --src-b:          #F0A04B;
+  --src-c:          #B48CE8;
+  --src-d:          #7BCF8A;
+
+  --fx-reverb:      #5FBFB3;
+  --fx-tape:        #E36B9B;
+  --fx-sub:         #C9A227;
+
+  --warn:           #F0A04B;
+  --warn-wash:      rgba(240, 160, 75, 0.10);
+  --warn-glow:      rgba(240, 160, 75, 0.30);
+  --warn-ink:       #1A0F03;
+  --danger:         #E36B6B;
+  --ok:             #7BCF8A;
+
+  --glow-cyan: 0 0 0 1px var(--cyan), 0 0 12px var(--cyan-glow);
+  --glow-warn: 0 0 0 1px var(--warn), 0 0 12px var(--warn-glow);
+
+  /* step 2 sweep — values byte-identical to the old app.css literals */
+  --grid-tint:     #1a2436;
+  --warn-line:     #5a3f1d;
+  --danger-wash:   rgba(217, 76, 76, 0.18);
+  --trim-scrim:    rgba(8, 12, 20, 0.62);
+  --pad-puck:      #fff;
+  --pad-puck-glow: rgba(255, 255, 255, 0.5);
+  --pad-puck-ring: rgba(0, 0, 0, 0.4);
+  --scrim:         rgba(0, 0, 0, 0.58);
+  --hatch-tint:    #11192580;
+  /* elevation shadows — the current build's black values */
+  --shadow-1:      0 6px 18px rgba(0, 0, 0, 0.5);
+  --shadow-2:      0 30px 80px rgba(0, 0, 0, 0.55);
+  --danger-line:   #6b3434;
+  --danger-ink:    #1a0606;
+  --src-c-ink:     #1a0d2b;
+  --src-d-ink:     #06150a;
+}
+
+:root {
+  /* ── radius ───────────────────────────────────────────── */
+  --r-1: 2px;
+  --r-2: 3px;
+  --r-3: 5px;
+  --r-4: 8px;
+
+  /* ── type families ────────────────────────────────────── */
+  /* Both are served from static/vendor/fonts — see the @font-face block
+     at the foot of this file. The system fallbacks still matter: the
+     app's geometric glyphs (▸ ▾ ⟲ ★ ⋮) are outside the latin subsets
+     and have always come from the system font. */
+  --ff-sans: 'Inter', -apple-system, system-ui, sans-serif;
+  --ff-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* ── type sizes ───────────────────────────────────────── */
+  --fs-section: 13px;
+  --fs-label:   11px;
+  --fs-value:   13px;
+  --fs-helper:  11.5px;
+  --fs-meta:    10.5px;
+  --fs-button:  13px;
+  --fs-eyebrow: 10px;
+  --fs-brand:   13px;
+
+  --lh-tight: 1.3;
+  --lh-base:  1.5;
+
+  /* ── space scale (4-px base) ──────────────────────────── */
+  --s-1:  4px;
+  --s-2:  8px;
+  --s-3:  12px;
+  --s-4:  16px;
+  --s-5:  24px;
+  --s-6:  32px;
+
+  /* ── dimensions ───────────────────────────────────────── */
+  --h-utility-bar:  40px;
+  --h-tab-bar:      32px;
+  --h-status:        4px;
+  --h-row:          28px;
+  --h-input:        24px;
+  --h-button-pri:   36px;
+  --h-button-sec:   28px;
+  --h-chip:         22px;
+  --h-wave-src:     60px;
+  --h-wave-out:     56px;
+
+  --w-input-sm:     56px;
+  --w-input-md:     72px;
+  --w-input-lg:     96px;
+  /* One label axis and one value axis for every [label · track · value]
+     control in the app, replacing four competing local widths (62/72/74/96)
+     and three value widths (34/56/58). 76px fits the widest label in the set
+     ("Align Amt") at --fs-label. */
+  --w-lbl-col:      76px;
+  --w-val-col:      58px;
+  /* The Algorithms card's own two tracks. Both were literals, and the
+     params / description indent was a hand-summed 28px that silently
+     breaks in compact density (--s-3: 12px → 8px). --w-alg-ctl is also
+     the ceiling for the param control track. */
+  --w-alg-idx:      16px;
+  --w-alg-ctl:     168px;
+  /* The algorithm parameter bay: 3 rows of --h-input plus 2 row
+     gaps (4*24 + 3*5 = 111). The bay is FIXED at the largest engine (NMF, 7
+     params in 2 columns, so 4 rows), so the panel's height is
+     independent of which engine is selected — and therefore so is the
+     position of the canvas below it. Box-sizing is border-box app-wide, so
+     the declared height is the rendered height.
+     Deliberately NOT in the compact-density block: a bay that changes with
+     DENSITY is fine, a bay that changes with the ENGINE is the bug. */
+  --h-alg-bay:      111px;
+  /* The canvas floor. Above this the square is legible; below it
+     the engine panel clips at its border (.panel.engine is overflow:hidden)
+     rather than letting the graph degrade into a strip. */
+  --h-canvas-min:  260px;
+  /* The canvas RESERVE, and the reason it is a fixed number
+     rather than "whatever is left".
+     .engine-canvas was `flex: 1 1 0` + `aspect-ratio: 1/1`, so it took the
+     column's leftover height and then DERIVED ITS WIDTH FROM IT. Measured: a
+     448px square at rest, 260px with 3000px of extra content in the same
+     column — a 188px WIDTH change caused purely by something else's height.
+     Everything else in the morph column is already a fixed reserve (the alg
+     bay 82, the fn cluster 221, the mode row 43), so the canvas was the last
+     negotiated box in there, and the only one whose two axes were coupled.
+     448 is the height it already computed to at the shipped layout, so this
+     pins the status quo rather than resizing anything. Any slack now shows as
+     blank column below the cluster instead of silently rescaling the graph. */
+  --h-canvas:      448px;
+  /* The Analyze readout's ceiling. It sits under the source cards in a
+     ~914px column and used to be `flex: 0 0 auto`, i.e. unbounded, taking its
+     height out of the cards. Beyond this it scrolls itself. */
+  --h-analysis-max: 380px;
+  /* The function-cluster reserve. Collapsed heads (AGC 31 +
+     Transient 27 + Onset 29 + Freq Follow 31 = 118) plus the TALLEST single
+     body (Freq Follow, 84) plus the cluster's own padding and border (19).
+     Because it is sized to the tallest body and only ONE body may be open,
+     the cluster height is state-independent — which is what keeps the canvas
+     above it from moving. */
+  --h-fn-cluster:  221px;
+  /* The 4-WAY reserve for the same cluster (owner ruling 2026-08-15). AGC,
+     Transient Aware and Freq Follow are 2-way only and now HIDE in 4-way, so
+     the only function left is Onset Align — the one that works in both modes.
+     Arithmetic, measured in the running app the same way the 221 above was:
+     Onset Align at its TALLEST state (switched on with its body expanded) is
+     57px — head 24 + body 22 + the band's own padding — plus the cluster's
+     padding and border (19). 57 + 19 = 76.
+     Sized to the tallest state for the same reason as --h-fn-cluster: the
+     reserve must not depend on whether a body is open, or the canvas above it
+     moves when you toggle one. Saves 145px against the 2-way reserve, which is
+     what pays off the XY automation lanes' 151px. */
+  --h-fn-cluster-4way: 76px;
+  /* The modulation-matrix viewport: 9 collapsed rows at 33px
+     (24 content + 8 padding + 1 rule). This is the ONE scrollbar in the app,
+     by owner ruling: capping modulator count in an offline renderer makes no
+     sense, so the matrix scrolls and nothing else does. */
+  --h-modmatrix:  300px;
+  /* New input/control width tokens for the CSS
+     architecture sweep. Used by the refactored num() macro,
+     the modmatrix dropdown class extraction, and the
+     inline-style sweep. Naming follows the existing
+     --w-input-sm/md/lg idiom. */
+  --w-input-xs:         32px;  /* source-card pitch cents display */
+  --w-input-adsr:       52px;  /* ADSR numeric input fields, also
+                                  morph preprocess SMOOTH/Atk/Rel */
+  --w-input-select-sm:  64px;  /* algorithm parameter dropdowns */
+  --w-input-preset:    120px;  /* preset name text field */
+  /* --gap-engine-foot deleted 2026-07-25: its only consumer was the
+     .engine-foot block, which was dead CSS (no template renders it) and
+     was removed in c9934ec. Checking .engine-foot
+     also turned up this orphan. */
+  --w-rail:        280px;
+
+  /* ── motion ───────────────────────────────────────────── */
+  --t-fast: 80ms ease;
+  --t-base: 140ms ease;
+}
+
+/* ── local web fonts ───────────────
+   Was: two preconnects and a stylesheet from fonts.googleapis.com in
+   base.html. This is a local desktop app with a /shutdown route and a
+   packaged .app/.exe — it should not phone home on launch, and a font
+   fetch on the critical path is a visible reflow on a cold start.
+
+   Both families are VARIABLE fonts. Google served a byte-identical file
+   for each of the four Inter weights and each of the three JetBrains
+   Mono weights (verified by md5), so one file per subset replaces
+   fourteen: 728 KB -> 177 KB. The wght axis covers every weight the app
+   asks for.
+
+   unicode-range values are Google's own, for the latin and latin-ext
+   subsets. The other subsets (cyrillic, greek, vietnamese) were not
+   fetched — the UI is English and they were never being downloaded in
+   practice either, since the browser only fetches a subset it needs.
+   ─────────────────────────────────────────────────────────────────── */
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../vendor/fonts/inter-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6,
+    U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122,
+    U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'Inter';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('../vendor/fonts/inter-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,
+    U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('../vendor/fonts/jetbrains-mono-latin.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6,
+    U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122,
+    U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: 'JetBrains Mono';
+  font-style: normal;
+  font-weight: 100 800;
+  font-display: swap;
+  src: url('../vendor/fonts/jetbrains-mono-latin-ext.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7,
+    U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F,
+    U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F,
+    U+A720-A7FF;
+}
+
+/* ── reduced motion ────────────────
+   The app declared 26 transitions and animations and honoured
+   prefers-reduced-motion in exactly none of them.
+
+   The blanket rule is deliberate over zeroing --t-fast/--t-base alone:
+   seven transitions hard-code their own duration, so the tokens do not
+   reach them, and a future one would slip through the same gap.
+
+   THREE ANIMATIONS ARE EXEMPT because they are information, not
+   decoration. WCAG 2.3.3 asks for motion to be removable, not for status
+   to be hidden:
+     · the indeterminate render sweep, in both places it appears — before
+       the first real progress number lands it is the ONLY signal that a
+       render (minutes long) is running at all;
+     · the REC LED pulse, which is how you know recording is live.
+   They are slowed rather than left alone. Everything decorative — the
+   next-step beacon, toast entrance, popover pop — stops.
+   ─────────────────────────────────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --t-fast: 0s;
+    --t-base: 0s;
+  }
+  *, *::before, *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+  body.is-rendering:not(.has-progress) .status-strip::after,
+  .busy-ind::after,
+  .engine-modes .rec-chip.is-on .led,
+  .engine-modes .rec-chip .led.on {
+    animation-duration: 2.4s !important;
+    animation-iteration-count: infinite !important;
+  }
+}
+
+/* high-density override (optional, toggled via body[data-density="compact"]) */
+body[data-density="compact"] {
+  --h-row:        24px;
+  --h-input:      22px;
+  --h-chip:       20px;
+  --h-wave-src:   48px;
+  --s-3:           8px;
+  --s-4:          12px;
+}

@@ -1,0 +1,5 @@
+{# Pre-render envelope + existing render warnings, one visual surface.
+   The stable wrapper always exists so /set/param can replace it OOB when an
+   algorithm cost lever changes from inside↔outside the supported envelope. #}
+<span id="render-warning-slot"{% if oob %} hx-swap-oob="outerHTML"{% endif %}>{% if warnings %}<span class="warn-dot" tabindex="0" role="button" aria-label="Render and pre-render warnings"
+      data-info="{{ warnings|join('  ·  ') }}">⚠</span>{% endif %}</span>

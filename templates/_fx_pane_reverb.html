@@ -1,0 +1,23 @@
+{# ──────────────────────────────────────────────────────────
+   _fx_pane_reverb.html · Algorithmic reverb
+   Param keys match engine/effects.py::apply_reverb exactly
+   (room_size, damping, pre_delay, mix) so render_stage_2 passes
+   them straight through with no translation.
+   Renders inside its own chain row's accordion pane; the
+   panel-head is gone (see fx_info in _macros.html for the prose).
+─────────────────────────────────────────────────────────── #}
+{% from '_macros.html' import num %}
+
+<form class="fx-pane-form" method="post" hx-push-url="false" action="{{ url_for('set_fx_params', id=item.id) }}"
+      onchange="this.requestSubmit()">
+  <div class="fx-params">
+    <label class="fx-field"><span class="lbl">Room Size</span>
+      <div class="v-row">{{ num('room_size', item.params.room_size, 'wide', '0.01') }}</div></label>
+    <label class="fx-field"><span class="lbl">Damping</span>
+      <div class="v-row">{{ num('damping', item.params.damping, 'wide', '0.01') }}</div></label>
+    <label class="fx-field"><span class="lbl">Pre-delay</span>
+      <div class="v-row">{{ num('pre_delay', item.params.pre_delay, 'wide', '1') }}<span class="fx-unit">ms</span></div></label>
+    <label class="fx-field"><span class="lbl">Mix</span>
+      <div class="v-row">{{ num('mix', item.params.mix, 'wide', '0.01') }}</div></label>
+  </div>
+</form>

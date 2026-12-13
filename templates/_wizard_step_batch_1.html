@@ -1,0 +1,47 @@
+{# ──────────────────────────────────────────────────────────
+   _wizard_step_batch_1.html · Load.
+   Multi-select file picker (pop-up explorer, select more than one):
+   2–10 audio files, MUST be an even count so everything pairs off.
+─────────────────────────────────────────────────────────── #}
+{% set _batch = state.wizard.batch|default({}) %}
+{% set _files = _batch.files|default([]) %}
+<div class="wiz-step-body">
+  <div class="wiz-hero">Load your sounds.</div>
+  <p class="wiz-lead">Pick 2–10 audio files in one go (⌘-click / ctrl-click in
+    the picker). An even number — the analyzer pairs them off two by two.</p>
+
+  <form method="post" hx-push-url="false" action="{{ url_for('batch_load') }}"
+        enctype="multipart/form-data">
+    <label class="wiz-drop{% if _files %} is-loaded{% endif %}"
+           data-file-trigger tabindex="0" role="button"
+           aria-label="Choose 2 to 10 audio files">
+      {% if _files %}
+        <span class="wiz-drop-name">{{ _files|length }} files loaded</span>
+        <span class="wiz-drop-meta">click to choose a different set</span>
+      {% else %}
+        <span class="wiz-drop-name">choose 2–10 audio files…</span>
+        <span class="wiz-drop-meta">multi-select in the picker · even count</span>
+      {% endif %}
+      <input type="file" name="files" multiple
+             accept=".wav,.flac,.aif,.aiff,.ogg,.mp3"
+             class="hidden-input" onchange="this.form.requestSubmit()">
+    </label>
+  </form>
+
+  {% if _batch.error %}
+  <div class="rail-warning"><span class="icon">⚠</span><span>{{ _batch.error }}</span></div>
+  {% endif %}
+
+  {% if _files %}
+  <div class="batch-file-list">
+    {% for f in _files %}
+    <div class="queue-row">
+      <span class="dot">●</span>
+      <span class="batch-file-name">{{ f.name }}</span>
+      <span class="wiz-hint-text">{{ '%.1f' % f.duration }} s · {{ (f.sr / 1000)|round(1) }} k</span>
+    </div>
+    {% endfor %}
+  </div>
+  <p class="wiz-hint-text">next: the analyzer pairs these off and picks an engine per pair</p>
+  {% endif %}
+</div>

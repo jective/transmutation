@@ -1,0 +1,58 @@
+{# ──────────────────────────────────────────────────────────
+   _engine_mseg.html · MSEG mode canvas
+   SVG renders the server-side polyline path (stretches to fill via
+   preserveAspectRatio="none"). Nodes are HTML absolute-positioned
+   divs in an overlay so they stay circular regardless of the
+   container's aspect ratio — same pattern as _engine_curve.html.
+   Required context: engine.mseg_path (str), engine.mseg.segments (list)
+─────────────────────────────────────────────────────────── #}
+<svg class="engine-svg mode-mseg"
+     viewBox="0 0 100 100" preserveAspectRatio="none">
+  {# Quiet grid: three quarter divisions + a dashed
+     midline (replaces the retired canvas gradient); strokes/fill via
+     app.css classes so they re-theme #}
+  <line class="mseg-grid" x1="25" y1="0" x2="25" y2="100" vector-effect="non-scaling-stroke"/>
+  <line class="mseg-grid" x1="50" y1="0" x2="50" y2="100" vector-effect="non-scaling-stroke"/>
+  <line class="mseg-grid" x1="75" y1="0" x2="75" y2="100" vector-effect="non-scaling-stroke"/>
+  <line class="mseg-grid mseg-grid-mid" x1="0" y1="50" x2="100" y2="50" vector-effect="non-scaling-stroke"/>
+  {% if engine.mseg_path %}
+    {# soft area fill under the curve — the envelope is the hero #}
+    <path class="curve-fill" d="{{ engine.mseg_path }} L 100,100 L 0,100 Z" />
+    {# Server-side polyline — math mirrors morph.py::_build_mseg so
+       audio render and visual preview match exactly. #}
+    <path class="curve" d="{{ engine.mseg_path }}"
+      fill="none" stroke="var(--cyan)" stroke-width="2" stroke-linejoin="round"
+      stroke-linecap="round" vector-effect="non-scaling-stroke" />
+  {% endif %}
+</svg>
+
+<div class="mseg-nodes mode-mseg engine-overlay">
+  {% for seg in (engine.mseg.segments or []) %}
+    {% set is_end = loop.first or loop.last %}
+    {# These were bare <div>s with no tabindex, no role
+       and no keydown, and the scroll-to-bend gesture had no keyboard
+       equivalent at all. The five envelope PRESETS were reachable, so a
+       keyboard user could pick a shape but could not edit one.
+       role="slider" describes the vertical (level) axis, which is the one
+       that always applies; endcaps cannot move horizontally. x, tension and
+       delete ride the same handler — see app_v2.js. #}
+    <div class="{% if is_end %}mseg-endcap{% else %}mseg-node{% endif %}"
+         data-idx="{{ loop.index0 }}"
+         {% if is_end %}data-endcap="1"{% endif %}
+         data-tension="{{ '%.2f' % seg.tension }}"
+         role="slider" tabindex="0"
+         aria-label="Envelope point {{ loop.index0 + 1 }}{% if is_end %} (endpoint){% endif %}"
+         aria-valuemin="0" aria-valuemax="100"
+         aria-valuenow="{{ (seg.y * 100)|round(1) }}"
+         aria-valuetext="level {{ (seg.y * 100)|round(1) }}%, time {{ (seg.x * 100)|round(1) }}%, tension {{ '%.2f' % seg.tension }}"
+         style="left: {{ (seg.x * 100)|round(2) }}%;
+                top:  {{ ((1 - seg.y) * 100)|round(2) }}%;"
+         title="seg {{ loop.index0 }} · tension {{ '%.2f' % seg.tension }} · scroll or Shift+arrows to bend · arrows to move"></div>
+  {% endfor %}
+
+  {# Loop indicator — schema-only this round; surfaces the future
+     audio-loop feature so users see where it'll attach. #}
+  {% if engine.mseg.loop_enabled %}
+    <div class="mseg-loop-indicator" title="loop is enabled (audio loop integration coming)">⟲ LOOP</div>
+  {% endif %}
+</div>

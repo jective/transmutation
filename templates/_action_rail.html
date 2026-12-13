@@ -1,0 +1,117 @@
+{# ──────────────────────────────────────────────────────────
+   _action_rail.html · right rail
+   Switches sections based on active_tab.
+   Required:
+     active_tab  "morph" | "effects"
+     state.{render_status, stage1_meta, ...}
+     engine.{direction, amp, bias}
+     fx.{chain, summary, stage1_stale}
+     device.{out, transport}
+─────────────────────────────────────────────────────────── #}
+{# The `slider` import went with the Mix section — it was
+   this file's only user of the macro. #}
+
+<div class="col rail" id="action-rail">
+
+{% if active_tab == 'morph' %}
+
+  {# ── Coach rail ─────────────────── #}
+  {% include '_coach_rail.html' %}
+
+  {# The "Render · Stage 1" section lived here; merged into the Morph
+     Output card 2026-07-15 (owner redesign Stage B — one render+output
+     card, mirroring EFFECT OUTPUT). #}
+
+  {# The "Mix" section stood here and is DELETED.
+     It held four controls over its life and all four left for the same
+     reason: the morph envelope is a drawable MSEG, so a control that
+     reverses it (Direction, 2026-06-02), offsets it (Bias) or bends it
+     (Lin▸Log) is a second way to do what the envelope already does.
+     Amp was never in that family — it scales the OUTPUT, not the blend —
+     so it MOVED rather than died, to the output card beside Dry▸Wet where
+     the other output-level control lives. With its last slider gone the
+     section had no reason to exist, and the height it was holding goes to
+     the generation log below. #}
+
+  {# The "Active params" readout is DELETED. It restated the
+     selected engine's parameter values, which the Algorithms panel in column
+     2 shows as editable fields two columns away; a read-only second copy of
+     an editable control is the definition of duplication, and it cost ~180 px
+     — which is what pays for the three render levers relocating into the
+     output card.
+
+     `state.active_params` in ui_state.py now has no consumer. Left in place
+     deliberately: removing a builder is a separate decision from removing the
+     surface that read it, and it is cheap. Flagged in the commit body.
+
+     (An `{% if state.truncation %}` warning block sat inside this card until
+     the orphan sweep of 2026-08-02 — its state key had no writer anywhere in
+     the app, so the block was unreachable.) #}
+
+{% else %}
+
+  {# ── Stage 1 quick re-render ────────────────────── #}
+  <div class="rail-section">
+    <div class="head"><span class="num muted">▶</span> Stage 1 · Morph</div>
+    <form method="post" hx-push-url="false" action="{{ url_for('render_stage_1') }}">
+      {# Beacon when stage 1 went stale under existing FX #}
+      <button class="btn secondary full-width{% if coach is defined and coach.next_action == 'rerender_stage1' %} is-next{% endif %}">RE-RENDER STAGE 1</button>
+    </form>
+    <div class="rail-render">
+      <span class="status">
+        {% if fx.stage1_stale %}
+          <span class="warn">●</span> Stage 1 stale · morph params changed
+        {% else %}
+          <span class="ok">●</span> Stage 1 current
+        {% endif %}
+      </span>
+      <span class="meta">last render · {{ state.stage1.age|default('—') }} ago</span>
+    </div>
+  </div>
+
+  {# ── Stage 2 main action ────────────────────────── #}
+  <div class="rail-section">
+    <div class="head"><span class="num">▶</span> Stage 2 · Effects</div>
+    <form method="post" hx-push-url="false" action="{{ url_for('render_stage_2') }}">
+      <button class="btn {% if fx.stage1_stale %}warn{% else %}primary{% endif %} full-width">▶  RENDER STAGE 2</button>
+    </form>
+    {# Owner 2026-08-02 — same treatment as the studio's Stage-2 strip: a ⚠
+       in a slot that always renders, never a block that appears and shoves
+       the section. #}
+    <span class="warn-slot">{% if fx.stage1_stale %}<span class="warn-dot" tabindex="0" role="button"
+          aria-label="Stage 1 is stale"
+          title="Morph params changed — re-render Stage 1 first for an accurate Stage 2 result."
+          data-info="Morph params changed since the last Stage 1 render. Re-render Stage 1 first, or the effects will process the previous morph.">⚠</span>{% endif %}</span>
+  </div>
+
+  {# ── Chain summary ──────────────────────────────── #}
+  {# Close-out chip 2026-08-11 — a hidden slot is a REMOVED effect (the
+     chain is fixed-size; remove_fx marks hidden+bypassed), so it belongs
+     in neither the order line nor the enabled denominator. Pre-fix the
+     order line named all six slots of an empty chain and "0 / 6" implied
+     six effects existed. Bypassed slots stay listed: they are visible rows
+     the user can see and re-enable, and `enabled` counts them out. #}
+  {% set _visible = fx.chain|rejectattr('hidden')|list %}
+  <div class="rail-section fill">
+    <div class="head">Chain summary</div>
+    <div class="rail-readout">
+      <span class="k">order</span><span class="v">{{ _visible|map(attribute='code')|join(' → ') if _visible else '(empty)' }}</span>
+      <span class="k">enabled</span><span class="v">{{ fx.enabled_count }} / {{ _visible|length }}</span>
+      {% for k, v in fx.summary.items() %}
+        <span class="k">{{ k }}</span><span class="v">{{ v }}</span>
+      {% endfor %}
+    </div>
+  </div>
+
+{% endif %}
+
+  {# Owner 2026-08-02 — DEVICE OUT moved to the SETTINGS MODAL. It is an
+     app preference, exactly like theme and interface zoom: set once and
+     forgotten. Sitting here it cost fixed height on the one column that had
+     none to spare, and the generation log had to fight it for the flexible
+     gap.
+
+     The sounddevice-missing notice travels with it — it explains why the
+     selector is useless, so it belongs beside the selector. #}
+
+</div>

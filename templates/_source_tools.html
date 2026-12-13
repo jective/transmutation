@@ -1,0 +1,68 @@
+{# ──────────────────────────────────────────────────────────
+   _source_tools.html · Panel 01 footer — Level Match + Analyze
+   Level Match needs only two active sources and works in both modes
+   (4-way balances every loaded corner). Analyze recommends for a PAIR,
+   so it keeps the Conform 2-way gate.
+   No JS / no engine touch — pure HTMX forms. Level Match returns a FRAGMENT
+   payload (`_level_match_response.html`) and OOB-swaps the ids it touches;
+   Analyze swaps the panel below. Neither reloads the page any more — 2026-08-13,
+   see `_refresh_response` for why a reload was specifically wrong here.
+─────────────────────────────────────────────────────────── #}
+{% set _active_n = state.sources | selectattr('is_active') | list | length %}
+{% set _lm_dis = _active_n < 2 %}
+{% set _lm_why = 'load and enable two sources' %}
+{% set _dis = (state.channels != 2) or (_active_n < 2) %}
+{% set _why = '2-way only' if state.channels != 2 else 'load and enable two sources' %}
+<div class="source-tools" id="source-tools">
+  <div class="source-tools-bar">
+    {# Owner QA 2026-07-27 — the "LEVEL" label was dropped. MATCH RMS /
+       MATCH PEAK already say what they do, and in a column that is entirely
+       audio sources the word carried no information. The accessible name
+       moves onto the form so assistive tech keeps the grouping. #}
+    {# 2026-08-13 — was hx-swap="none" against a 204 + HX-Refresh, i.e. a real
+       browser reload that lost the tab header and repainted the whole app
+       twice. Now a fragment payload: `_level_match_response.html` carries the
+       ids below and this form picks them out. #source-tools is the primary
+       target and is deliberately NOT in the OOB list — it would swap twice. #}
+    <form hx-post="{{ url_for('level_match_sources') }}"
+          hx-target="#source-tools" hx-swap="outerHTML"
+          hx-select="#source-tools"
+          hx-select-oob="#action-rail, #morph-output-panel, #source-analysis-panel, #utility-bar{% for s in state.sources %}, #source-card-{{ s.id }}{% endfor %}"
+          class="st-grp {% if _lm_dis %}is-disabled{% endif %}"
+          aria-label="Level match"
+          {% if _lm_dis %}title="{{ _lm_why }}"{% endif %}>
+      <div class="seg {% if _lm_dis %}is-disabled{% endif %}">
+        <button type="submit" name="mode" value="rms" class="opt"
+                {% if _lm_dis %}disabled title="{{ _lm_why }}"{% endif %}>MATCH RMS</button>
+        <button type="submit" name="mode" value="peak" class="opt"
+                {% if _lm_dis %}disabled title="{{ _lm_why }}"{% endif %}>MATCH PEAK</button>
+      </div>
+    </form>
+
+    {# Trimmed with the five panel dots, 2026-08-11 — this one was the longest
+       dot in the app at 575 characters and was NOT on the owner's list; the
+       length cap in test_guide_page_2026_08_11.py is what surfaced it. What is
+       kept is the only part the guide does not already carry: how to choose
+       between the two buttons. #}
+    <span class="info-dot" tabindex="0" role="button" aria-expanded="false"
+          aria-label="About level matching"
+          data-info-href="{{ url_for('guide') }}#3-sources"
+          data-info="Works out one gain per active source so they sit at the same loudness, then writes it into each source's GAIN field. Choose by material: MATCH RMS levels by average loudness, which suits sustained sources; MATCH PEAK levels by the loudest moment, which suits percussive ones whose average hides a big transient. One shot, and undoable.">i</span>
+
+    <span class="st-spacer"></span>
+
+    <form hx-post="{{ url_for('analyze_sources') }}"
+          hx-target="#source-analysis-panel" hx-swap="outerHTML"
+          class="st-grp {% if _dis %}is-disabled{% endif %}" id="analyze-form"
+          {% if _dis %}title="{{ _why }}"{% endif %}>
+      <button type="submit" class="btn sm"
+              {% if _dis %}disabled title="{{ _why }}"{% endif %}>ANALYZE SOURCES</button>
+      <span class="busy-ind" aria-hidden="true"></span>
+      <span class="info-dot" tabindex="0" role="button" aria-expanded="false"
+            aria-label="About Analyze Sources"
+            data-info="Listens to the two active sources and suggests a starting point — an FFT size and overlap that suit their content, an engine likely to do something interesting with them, and a warning if their loudness is far apart. Suggestions only: nothing is applied until you accept it, and accepting has its own undo. It is 2-way because the whole judgement is a comparison between two sounds.">i</span>
+    </form>
+
+  </div>
+
+</div>

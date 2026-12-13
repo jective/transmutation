@@ -1,0 +1,48 @@
+{# ──────────────────────────────────────────────────────────
+   _engine_xy_pair.html · Recorded XY automation
+   XY pad recorded automation — two stacked MSEG editors, one
+   for the X axis envelope (cyan) and one for Y (orange). Each
+   panel is the same node-overlay pattern as _engine_mseg.html.
+   Visible only when 4-way mode is active AND xy_envelopes have
+   been recorded.
+   Required context: state, engine.xy_envelopes.{x,y}
+─────────────────────────────────────────────────────────── #}
+{% set _x_segs = engine.xy_envelopes.x or [] %}
+{% set _y_segs = engine.xy_envelopes.y or [] %}
+{% if _x_segs and _y_segs %}
+<div class="xy-pair-edit"
+     id="xy-pair-edit"
+     data-endpoint="{{ url_for('set_xy_envelopes') }}">
+  <div class="xy-pair-head">
+    <span class="xy-pair-label">XY · AUTOMATION</span>
+    <span class="xy-pair-meta">{{ _x_segs|length }} nodes ·
+      {{ '%.1f' % state.length }} s</span>
+  </div>
+
+  {% for axis in ['x', 'y'] %}
+  {% set _segs = _x_segs if axis == 'x' else _y_segs %}
+  <div class="xy-pair-canvas" data-axis="{{ axis }}">
+    <span class="xy-pair-axis-label">{{ axis|upper }}</span>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none"
+         class="xy-pair-svg">
+      <polyline class="xy-pair-curve"
+        points="{% for s in _segs %}{{ (s.x * 100)|round(2) }},{{ ((1 - s.y) * 100)|round(2) }} {% endfor %}"
+        fill="none"
+        stroke-width="2" vector-effect="non-scaling-stroke" />
+    </svg>
+    <div class="xy-pair-nodes">
+      {% for s in _segs %}
+        {% set is_end = loop.first or loop.last %}
+        <div class="{% if is_end %}xy-pair-endcap{% else %}xy-pair-node{% endif %}"
+             data-axis="{{ axis }}"
+             data-idx="{{ loop.index0 }}"
+             {% if is_end %}data-endcap="1"{% endif %}
+             style="left: {{ (s.x * 100)|round(2) }}%;
+                    top:  {{ ((1 - s.y) * 100)|round(2) }}%;"
+             title="{{ axis }}[{{ loop.index0 }}] · scroll to bend"></div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% endif %}

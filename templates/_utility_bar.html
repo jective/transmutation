@@ -1,0 +1,399 @@
+{# ──────────────────────────────────────────────────────────
+   _utility_bar.html · top 40-px bar
+   SINGLE form — preset buttons use formaction to override target.
+   (Earlier split-form layout broke the .stage grid because
+    `display:contents` on a sibling form pushed its children into
+    the workspace row.)
+─────────────────────────────────────────────────────────── #}
+{# ⚠ KEEP `class` FIRST. tests/test_workspace_wizard.py:183,338 and
+   tests/test_reskin_theme.py:101 slice the page with
+   html.index('<form class="utility-bar"'); an id= in front of it breaks all
+   three. The id is on the FORM because the form IS the bar (see the note
+   below on why it is a single form) — a wrapper would become a flex child of
+   .utility-bar and change the bar's own spacing. Added 2026-08-13 so Level
+   Match can OOB-swap the undo affordances. #}
+<form class="utility-bar" id="utility-bar" method="post" hx-push-url="false" action="{{ url_for('set_globals') }}" enctype="multipart/form-data">
+  {# Settings modal state. NO name attribute: unnamed controls
+     are never serialised, so this never reaches /set/globals even while the
+     modal is open. That is the whole reason a CSS-only disclosure is safe
+     inside the bar's single form. #}
+  <input type="checkbox" id="tm-settings" class="settings-cb" hidden>
+  {# The release version, from engine/config.APP_VERSION — the app shipped
+     without one anywhere until 2026-08-11, so a bug report could not name its
+     build. Inside .brand rather than as a new bar child: the bar is a flex row
+     whose own comment records that 16 items already strain the fixed 1920
+     budget, and a new child would take a share of the gap from every one of
+     them. This rides in the brand's existing box and is absorbed by .spacer. #}
+  {# The guide link rides in the brand's box for the same reason the version
+     does — the bar is a flex row that already strains the fixed 1920 budget,
+     and a new bar CHILD takes a share of the gap from all sixteen. target
+     _blank so a studio tab is never navigated away from mid-session: its
+     state is server-side and per-tab, and losing your place to read the docs
+     is exactly the friction that stops people reading them. #}
+  <div class="brand">
+    <span class="brand-mark" role="img" aria-label="Jective"></span>
+    TRANSMUTATION<span class="brand-ver">{{ app_v }}</span><a
+       class="brand-help" href="{{ url_for('guide') }}" target="_blank"
+       rel="noopener" hx-boost="false"
+       aria-label="Open the user guide in a new tab"
+       title="User guide — opens in a new tab">?</a></div>
+  {# Wizard launcher. Must be an <a> (the whole bar is
+     ONE form posting /set/globals; a bare <button> would submit it —
+     same trap QUIT documents). #}
+  {# hx-boost="false" — enter the wizard with a REAL browser navigation so the
+     document URL becomes /wizard. Boosted entry swapped the body but left
+     location.href at "/", so every wizard form (upload → source_action/_resp,
+     batch_load, MATCH LOUDNESS → HX-Refresh) resolved request.referrer /
+     the reload target against "/" and bounced the user back to the studio
+     ("load a wav → crash to main UI", owner-reported 2026-07-15). The wizard is
+     a deliberate mode switch, so a clean full nav (matching the ⇱ exit) is the
+     correct contract, not an in-place swap. #}
+  <a class="btn sm wizard-launch{% if active_tab == 'wizard' %} is-active{% endif %}"
+     href="{{ url_for('wizard') }}" hx-boost="false"
+     title="Guided morph — five steps to a first render">✦ WIZARD</a>
+  {# Prominent way back — the rail's small ⇱ exit went unnoticed (owner QA
+     2026-07-15: "wizard has no way to get back to studio main page").
+     Same real-navigation contract as the entry link above. #}
+  {% if active_tab == 'wizard' %}
+  <a class="btn sm" href="{{ url_for('morph') }}" hx-boost="false"
+     title="Back to the studio — everything you set here is already live there">⇱ STUDIO</a>
+  {% endif %}
+
+  {# The one workspace-wide undo control. It remains enabled when the
+     stack is empty so keyboard users receive the same quiet hint. #}
+  <button type="submit" formaction="{{ url_for('undo_last_action') }}"
+          class="btn sm ghost" aria-label="Undo last action"
+          title="{% if state.undo_available %}Undo {{ state.undo_label }}{% else %}Nothing to undo{% endif %}">UNDO</button>
+  {# REDO. Same shape as UNDO, which is what keeps it out of the
+     one-form trap: formaction overrides the bar's /set/globals target, so the
+     button is a submit and the form's other fields ride along harmlessly, as
+     they already do for UNDO / LOAD / DEL / SAVE. The backend landed in
+     `bbcb7c0`; state.redo_available and state.redo_label were exposed in
+     build_context at the same time and have had no reader until now. #}
+  <button type="submit" formaction="{{ url_for('redo_last_action') }}"
+          class="btn sm ghost" aria-label="Redo last undone action"
+          title="{% if state.redo_available %}Redo {{ state.redo_label }}{% else %}Nothing to redo{% endif %}">REDO</button>
+  {# Owner QA 2026-08-09 — what UNDO will actually do, on the bar instead of
+     in a tooltip. The report was "load a source, move ATK, undo → it removes
+     the waveform": undo was right and invisible, so the param-undo fix has to
+     come with a way to SEE what is queued or the next surprise is silent too.
+
+     Fixed width, ellipsised, and rendered whether or not there is anything to
+     undo — a span that appears with state is a layout move.
+     aria-hidden because both
+     buttons already carry the same text in their title; announcing it twice
+     is worse than not announcing it. #}
+  <span class="undo-next" aria-hidden="true">{{ state.undo_label if state.undo_available else '' }}</span>
+  {# Always rendered, same reason. It was `{% if state.undo_hint %}`. #}
+  <span class="undo-hint" role="status" aria-live="polite">{{ state.undo_hint }}</span>
+
+  {# The QUALITY select is DELETED, and so is
+     the preset machinery behind it. It was a shorthand for two values the
+     user can now see and set directly one card away, and it lied
+     whenever they did: editing FFT by hand flipped the label to CUSTOM, so
+     the control spent most of its life describing its own irrelevance.
+
+     Removing it is free in the one place it looked load-bearing: NMF's
+     internal-FFT gate keys off the FFT VALUE (N), never the preset name —
+     see engine/algorithms/nmf.py and render_estimate.effective_fft(). #}
+
+  {# FFT · OVERLAP · LENGTH RELOCATED into the Morph Output
+     card's render block, immediately under the estimate they drive. They
+     were the three widest groups in this bar and the only ones whose value
+     is only meaningful next to a render.
+
+     They keep name="fft" / name="overlap" / name="length" and still post to
+     /set/globals — from their OWN sibling form there, because the render
+     card's form posts /render/stage1 and nesting is invalid. Their cost
+     badges moved with them and gained the capped state.
+
+     ⚠ Consequence, and an improvement: the bar's other controls (2-WAY /
+     4-WAY, the preset buttons) no longer carry these three fields on every
+     press. set_globals falls back to the stored value for an absent field,
+     and `length_user_set` latches on the value CHANGING — which previously
+     had to be defended against exactly this "one form, every button posts
+     everything" shape. #}
+  <span class="divider"></span>
+
+  <div class="seg">
+    {# Stage 3 — label "4-WAY XY" → "4-WAY" per the locked Morph reference
+       (the XY suffix also forced the seg's wrapped min-content width). #}
+    {% for n, label in [(2, '2-WAY'), (4, '4-WAY')] %}
+      <button type="submit" name="channels" value="{{ n }}"
+              class="opt {% if state.channels == n %}is-active{% endif %}"
+              aria-pressed="{{ 'true' if state.channels == n else 'false' }}">{{ label }}</button>
+    {% endfor %}
+  </div>
+
+  <span class="spacer"></span>
+
+  {# The central MORPH | BOTH | FX view seg is DELETED
+     with the three-composition workspace it switched. Removed HERE rather than
+     with the rest of the bar rework because its delegated listener goes in
+     the same commit as the grid: leaving the buttons would leave three controls
+     that render, respond to hover, and do nothing.
+     One spacer also goes: it existed to CENTRE this seg between the globals
+     and preset clusters, and with nothing to centre, two spacers would just
+     split the free space arbitrarily. #}
+
+  {# Preset I/O · single form · formaction overrides target #}
+  <label class="group"><span class="lbl">Preset</span>
+    <select class="input" name="preset">
+      <option value="">— select —</option>
+      {% for p in state.presets %}
+        <option value="{{ p.id }}" {% if p.id == state.active_preset %}selected{% endif %}>{{ p.name }}</option>
+      {% endfor %}
+    </select>
+  </label>
+  <button type="submit" formaction="{{ url_for('preset_action') }}" name="action" value="load"   class="btn sm">LOAD</button>
+  {# DEL calls presets.delete -> os.remove. It is
+     permanent: _push_undo is in-memory only and there is no soft-delete or
+     trash. It sits one control away from the length field inside the shared
+     utility-bar form, in a 40px bar the stage scaler renders at 0.67-0.75x.
+     Until this, Quit was the app's only confirmation. #}
+  <button type="submit" formaction="{{ url_for('preset_action') }}" name="action" value="delete" class="btn sm danger"
+          hx-confirm="Delete the selected preset? This cannot be undone — there is no trash and undo will not bring it back.">DEL</button>
+  <input class="input preset-name-input" name="preset_name" placeholder="preset name…" value="{{ state.preset_name|default('') }}">
+  <button type="submit" formaction="{{ url_for('preset_action') }}" name="action" value="save"   class="btn sm secondary">SAVE</button>
+  {# Owner redesign 2026-07-15 — EXPORT/IMPORT relocated from full-width
+     buttons to icon buttons beside SAVE (they are the lower-frequency
+     file backup/share pair; LOAD/SAVE drive the on-disk library). The
+     freed width funds the central view seg. #}
+  <a class="btn sm icon" href="{{ url_for('preset_export') }}" hx-boost="false" download
+     title="EXPORT — download the current preset as a .json file"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 10.5V2.5M4.75 5.75 8 2.5l3.25 3.25M3 13.5h10"/></svg></a>
+  {# IMPORT · hidden file input · onchange submits form to /preset/action with action=import #}
+  <input type="file" name="preset_file" id="preset_file_input" accept="application/json,.json"
+         class="hidden-input"
+         onchange="if(this.files.length){
+           const form=this.form;
+           const a=document.createElement('input');
+           a.type='hidden'; a.name='action'; a.value='import'; form.appendChild(a);
+           form.action='{{ url_for('preset_action') }}';
+           form.requestSubmit();
+           }">
+
+  <button type="button" class="btn sm icon" aria-label="Import preset JSON"
+          title="IMPORT — load a preset from a .json file"
+          onclick="document.getElementById('preset_file_input').click()"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 2.5v8M4.75 7.25 8 10.5l3.25-3.25M3 13.5h10"/></svg></button>
+
+  {# The Stage 1⇄2 icon toggle lived here; retired 2026-07-15 —
+     the central .view-seg (MORPH | BOTH | FX) owns workspace composition. #}
+
+  {# QUIT. The utility bar is a single hx-boosted form,
+     so QUIT can't be its own <form> (no nested forms). Instead it
+     builds a throwaway non-boosted form and uses NATIVE .submit() —
+     which does NOT fire the submit event HTMX listens for, so the
+     browser performs a real navigation to the /shutdown goodbye page
+     instead of an HTMX swap that would race the dying socket. #}
+  {# settings. A <label for>, not a button: a label submits
+     nothing, so this is the one control in the bar that cannot fall into the
+     QUIT trap even by accident. #}
+  <label for="tm-settings" class="btn sm icon settings-open" role="button"
+         tabindex="0" title="Settings — interface zoom, theme"
+         aria-label="Open settings"><svg class="ico" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M13.20 8.00 L15.10 8.00M11.68 11.68 L13.02 13.02M8.00 13.20 L8.00 15.10M4.32 11.68 L2.98 13.02M2.80 8.00 L0.90 8.00M4.32 4.32 L2.98 2.98M8.00 2.80 L8.00 0.90M11.68 4.32 L13.02 2.98" stroke-width="2.4" stroke-linecap="butt"/><circle cx="8" cy="8" r="4.6"/><circle cx="8" cy="8" r="1.7"/></svg></label>
+  <span class="divider"></span>
+  <button type="button" class="btn sm danger" title="Stop the server and quit TRANSMUTATION"
+          onclick="if(confirm('Quit TRANSMUTATION?\n\nYour loaded sounds, your renders and any settings you haven\'t saved as a preset will be lost. Saved presets and WAV files you\'ve already saved are kept.')){
+            var f=document.createElement('form');
+            f.method='post'; f.action='{{ url_for('shutdown') }}';
+            f.setAttribute('hx-boost','false');
+            document.body.appendChild(f);
+            f.submit();
+          }">QUIT</button>
+  {# The settings panel. position:fixed, so its DOM position
+     inside the bar costs nothing in layout. The scrim is a second
+     <label for>, which is how click-outside-to-dismiss works without a line
+     of JS. Both controls below moved here VERBATIM from the bar — same
+     classes, same data attributes — so app_v2.js's delegated [data-zoom]
+     handler and the theme toggle's inline onclick keep working unchanged.
+
+     ⚠ Escape does not dismiss it: a <dialog> would, but showModal() is JS.
+     Scrim-click, Close and the gear all work without it. #}
+  <div class="settings-modal" role="dialog" aria-modal="true" aria-label="Settings">
+    <label for="tm-settings" class="settings-scrim" aria-label="Close settings"></label>
+    <div class="settings-panel">
+      <div class="settings-head">
+        <span class="title">Settings</span>
+        <label for="tm-settings" class="settings-close" role="button" tabindex="0">Close</label>
+      </div>
+      <div class="settings-body">
+        <div class="settings-row">
+          <span class="settings-lbl">Interface zoom</span>
+  {# Interface zoom. Until this the app had NO way to
+     be made larger: the stage is a fixed 1920×1080 layout scaled to the
+     window, so browser zoom cancels itself out exactly (halve the CSS-px
+     window width, halve the fit scale, double the device pixels per CSS px)
+     and OS text scaling cannot reach a fixed-px layout either. On a 1440×900
+     window everything renders at 0.75×, putting the 10 px type floor at
+     7.5 px.
+     type="button" throughout — the bar is ONE form and a bare button would
+     submit /set/globals (the trap QUIT documents). The multiplier persists
+     in localStorage (tm.zoom) beside tm.density; the server never sees it,
+     so no route and no state key. #}
+  <span class="zoom-ctl" role="group" aria-label="Interface zoom" data-zoom-group>
+    <button type="button" class="btn sm icon" data-zoom="out"
+            aria-label="Zoom interface out">−</button>
+    <button type="button" class="btn sm zoom-val" data-zoom="reset"
+            aria-label="Reset interface zoom to 100%"
+            data-zoom-readout>100%</button>
+    <button type="button" class="btn sm icon" data-zoom="in"
+            aria-label="Zoom interface in">+</button>
+    <span class="info-dot" tabindex="0" role="button" aria-label="About interface zoom"
+          data-info="Scales the whole interface. Your browser's own zoom has no effect here — the layout is a fixed 1920×1080 stage scaled to the window, so browser zoom cancels itself out. ⌘/Ctrl with + − or 0 works too. The setting is remembered on this machine.">i</span>
+  </span>
+
+        </div>
+        <div class="settings-row">
+          {# Owner 2026-08-02 — relocated from the workflow rail. An output
+             device is an app preference, not part of the render workflow. #}
+          <span class="settings-lbl">Audio output</span>
+          {# ⚠ NO <form> HERE. The utility bar is ONE form and this modal
+             lives inside it, so a nested form is invalid HTML — the browser
+             drops it and the select would post to /set/globals instead.
+             The suite caught exactly that.
+
+             Same escape the theme toggle uses two rows down: post with
+             fetch on change. window.fetch is patched in app_v2.js to attach
+             X-TM-Tab, so the per-tab state is addressed correctly without
+             touching the handler. #}
+          <select class="input device-select" aria-label="Audio output device"
+                  onchange="fetch('{{ url_for('set_device') }}',{method:'POST',
+                    headers:{'HX-Request':'true',
+                             'Content-Type':'application/x-www-form-urlencoded'},
+                    body:'device='+encodeURIComponent(this.value)});">
+            {% for d in state.audio_devices %}
+              <option value="{{ d }}" {% if d == state.device_out %}selected{% endif %}>{{ d }}</option>
+            {% endfor %}
+          </select>
+          {% if not state.sounddevice_available %}
+          <div class="settings-note"><span class="text-danger">●</span> sounddevice not installed · output disabled</div>
+          {% endif %}
+        </div>
+        <div class="settings-row">
+          <span class="settings-lbl">Theme</span>
+  {# Theme toggle. type=button (the bar is ONE form; a bare
+     button would submit /set/globals — same trap QUIT documents). Flips the
+     root attribute instantly client-side, then persists via /set/theme with
+     the X-TM-Tab-patched fetch. Label shows the theme you'd switch TO.
+     Pressing this is an EXPLICIT choice, so it drops
+     the data-theme-auto marker and the app stops following the OS. The
+     server-rendered label below is only a fallback: under 'auto' the server
+     cannot know which way the OS resolved, so app_v2.js corrects it on
+     mount. #}
+  <button type="button" class="btn sm theme-toggle"
+          title="Switch light / dark theme"
+          onclick="var r=document.documentElement,
+                       t=r.dataset.theme==='dark'?'light':'dark';
+                   r.removeAttribute('data-theme-auto');
+                   r.dataset.theme=t;
+                   this.textContent=(t==='dark'?'◐ LIGHT':'◑ DARK');
+                   fetch('{{ url_for('set_theme') }}',{method:'POST',
+                     headers:{'HX-Request':'true',
+                              'Content-Type':'application/x-www-form-urlencoded'},
+                     body:'theme='+t});"
+          >{{ '◐ LIGHT' if settings.theme|default('light') == 'dark' else '◑ DARK' }}</button>
+
+        </div>
+        <div class="settings-row">
+          {# 2026-08-14 — auto-trim silence on load. Owner: togglable, DEFAULT
+             OFF, and turning it on also applies to sources already loaded.
+
+             hx-post, NOT the fetch() the two rows above use. Those return 204
+             and change nothing on screen; this one moves trim masks on the
+             source cards and can move the length field, so it needs
+             _refresh_response's HX-Retarget repaint — and HX-Retarget is only
+             honoured for requests htmx itself issued.
+
+             type=button and no name=, per this modal's two standing traps: the
+             utility bar is ONE form, so a bare button submits /set/globals and
+             a named control posts itself there. hx-params filters the request
+             down to `enabled` so the enclosing form's fields don't ride along. #}
+          <span class="settings-lbl">Auto-trim silence</span>
+          <button type="button" class="btn sm"
+                  title="Trim leading and trailing silence when a source loads"
+                  hx-post="{{ url_for('set_auto_trim') }}"
+                  hx-vals='{"enabled": "{{ 0 if settings.auto_trim_silence else 1 }}"}'
+                  hx-params="enabled"
+          >{{ 'ON' if settings.auto_trim_silence else 'OFF' }}</button>
+          <span class="info-dot" tabindex="0" role="button" aria-label="About auto-trim"
+                data-info="Detects lead-in and lead-out silence and writes the source's trim handles — the audio is never changed. Reversible from the waveform, and one undo puts it back. Off by default. Threshold −50 dBFS over a 20 ms window, with a hold and 15 ms of pad so a soft attack or a room tail is not eaten. Turning it on also trims sources already loaded, skipping any you have trimmed by hand.">i</span>
+        </div>
+        <div class="settings-row">
+          {# Pre-morph denoise (owner request 2026-08-16). Lives in the modal,
+             not the studio: the UI is already very full, and this is a property
+             of the MATERIAL rather than of the patch — the same class of
+             setting as auto-trim, so it sits beside it.
+
+             ⚠ fetch + a client-side label flip, NOT the auto-trim row's
+             hx-post. hx-post here returns HX-Refresh, which reloads the page,
+             which CLOSES THIS MODAL — the modal is a CSS-only disclosure on an
+             unnamed checkbox, so any reload resets it (owner, 2026-08-16).
+             Auto-trim tolerates that because it is a one-shot action; this one
+             is not, because the next thing the user does is pick a method in
+             the row below. Same escape the theme toggle uses.
+
+             type=button and no name=, per this modal's two standing traps (the
+             utility bar is ONE form; a bare button submits /set/globals and a
+             named control posts itself there). #}
+          <span class="settings-lbl">Denoise sources</span>
+          <button type="button" class="btn sm" data-denoise-toggle
+                  title="Remove the recording noise floor from both sources before the engine analyses them"
+                  onclick="var on=this.textContent.trim()!=='ON';
+                           this.textContent=on?'ON':'OFF';
+                           fetch('{{ url_for('set_denoise') }}',{method:'POST',
+                             headers:{'HX-Request':'true',
+                                      'Content-Type':'application/x-www-form-urlencoded'},
+                             body:'enabled='+(on?'1':'0')});"
+          >{{ 'ON' if settings.denoise_enabled else 'OFF' }}</button>
+          <span class="info-dot" tabindex="0" role="button" aria-label="About pre-morph denoise"
+                data-info="Removes a recording's background noise floor from BOTH sources before the engine analyses them. It matters more here than in a normal editor: no algorithm treats the floor as noise — TRANSPORT moves it around the spectrum like any other energy, PARTIAL rebuilds it into its residual, NMF can learn it as a component. A noisy source is not just noisy after a morph, it is smeared by it. Off by default: it changes what every engine sees. Render path only — thumbnails and audition still show the untouched source.">i</span>
+        </div>
+        <div class="settings-row">
+          {# fetch on change, matching the switch above and the audio-device
+             row — NOT hx-post, for the same modal-closing reason.
+
+             NOT disabled when the switch is off. It was, and that coupling was
+             the only thing needing a server repaint to maintain; the cost (a
+             modal that shut on every toggle) was far worse than the benefit (a
+             greyed control). Picking a method while denoise is off is harmless
+             and is remembered for when it is switched on. #}
+          <span class="settings-lbl">Denoise method</span>
+          <select class="input" aria-label="Denoise algorithm"
+                  onchange="fetch('{{ url_for('set_denoise') }}',{method:'POST',
+                    headers:{'HX-Request':'true',
+                             'Content-Type':'application/x-www-form-urlencoded'},
+                    body:'method='+encodeURIComponent(this.value)});">
+            <option value="mmse_lsa" {% if settings.denoise_method|default('mmse_lsa') != 'spectral_gate' %}selected{% endif %}>MMSE-LSA (recommended)</option>
+            <option value="spectral_gate" {% if settings.denoise_method|default('mmse_lsa') == 'spectral_gate' %}selected{% endif %}>Spectral gate</option>
+          </select>
+          <span class="info-dot" tabindex="0" role="button" aria-label="About the denoise methods"
+                data-info="MMSE-LSA is Ephraim and Malah's log-spectral-amplitude estimator. It measured better on every input tried: a consistent ~1 dB signal-to-noise gain, safe on sustained tones, and essentially transparent (−0.01 dB) on material that did not need denoising. Modest but never harmful. Spectral gate is the noisereduce algorithm — a threshold plus a smoothed mask. It measured NEGATIVE on clean and on tonal material (−4 dB), because a threshold always removes something. Pick it for its gated character, not its accuracy.">i</span>
+        </div>
+        <div class="settings-row">
+          {# Owner's words: "default shortest / default longest source time
+             (longest wraps audio)". The wrapping is ping-pong: choosing
+             `longest` turns loop_mode on for the sources that would otherwise
+             run short (_sync_pingpong_for_length). Both options are inert once
+             `length_user_set` has latched — a typed length or a loaded preset
+             still wins. #}
+          <span class="settings-lbl">Render length default</span>
+          <select class="input" aria-label="Default render length source"
+                  hx-post="{{ url_for('set_length_default') }}"
+                  hx-trigger="change"
+                  hx-vals='js:{mode: event.target.value}'
+                  hx-params="mode">
+            <option value="shortest" {% if settings.length_default|default('shortest') != 'longest' %}selected{% endif %}>Shortest source</option>
+            <option value="longest"  {% if settings.length_default|default('shortest') == 'longest' %}selected{% endif %}>Longest source</option>
+          </select>
+          <span class="info-dot" tabindex="0" role="button" aria-label="About the render length default"
+                {# The last clause used to promise "the render warns you when it
+                   has done that". That notice was retired on the owner's ear
+                   verdict (2026-08-14: "noise"), so the sentence outlived the
+                   behaviour it described by one commit. The ⇄ chip on each
+                   source card is the standing indication instead. #}
+                data-info="Which active source sets the render length until you type one yourself. Shortest is the default. Longest fills the shorter sources by switching them to ping-pong, so they scrub back and forth instead of stopping — you can see which ones on their ⇄ chips.">i</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</form>

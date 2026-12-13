@@ -1,0 +1,47 @@
+{# ──────────────────────────────────────────────────────────
+   _fx_pane_compressor.html · The compressor's params, rendered
+   INSIDE its own chain row's accordion pane (.chain-pane). No panel-head:
+   name, hint, ENABLED and remove all live on the row above, and the
+   description moved to the row's info-dot via the fx_info macro. The
+   transfer-curve graph is deleted — the numbers say it.
+   Required: item — fx item dict with params.{thr, ratio, knee, atk, rel, auto_gain}
+                                   readout.{gr_avg, gr_peak, makeup, in_db, out_db}
+─────────────────────────────────────────────────────────── #}
+{% from '_macros.html' import num %}
+
+<form class="fx-pane-form" method="post" hx-push-url="false" action="{{ url_for('set_fx_params', id=item.id) }}"
+      onchange="this.requestSubmit()">
+  <div class="fx-params">
+    <label class="fx-field"><span class="lbl">Threshold</span>
+      <div class="v-row">{{ num('thr', item.params.thr, 'wide', '0.1') }}<span class="fx-unit">dB</span></div></label>
+    <label class="fx-field"><span class="lbl">Ratio</span>
+      <div class="v-row">{{ num('ratio', item.params.ratio, 'wide', '0.1') }}<span class="fx-unit">:1</span></div></label>
+    <label class="fx-field"><span class="lbl">Knee</span>
+      <div class="v-row">{{ num('knee', item.params.knee, 'wide', '0.1') }}<span class="fx-unit">dB</span></div></label>
+    <label class="fx-field"><span class="lbl">Attack</span>
+      <div class="v-row">{{ num('atk', item.params.atk, 'wide', '0.001') }}<span class="fx-unit">s</span></div></label>
+    <label class="fx-field"><span class="lbl">Release</span>
+      <div class="v-row">{{ num('rel', item.params.rel, 'wide', '0.001') }}<span class="fx-unit">s</span></div></label>
+    <label class="fx-field"><span class="lbl">Auto Gain</span>
+      <div class="v-row">
+        <button type="submit" name="auto_gain" value="{{ '0' if item.params.auto_gain else '1' }}"
+                class="toggle {% if item.params.auto_gain %}is-on{% endif %}"><span class="sw"></span>
+                <span>{{ 'ON' if item.params.auto_gain else 'OFF' }}</span></button>
+      </div></label>
+  </div>
+
+  <div class="fx-readout">
+    {# GR and make-up are this compressor's OWN numbers
+       now (from its gain computer), so they are labelled without a "chain"
+       prefix. `in`/`out` remain CHAIN-wide and say so, matching the filter and
+       saturation panes. `engaged` is shown because an average alone cannot
+       distinguish 22 dB on 3% of samples from 0.7 dB across all of them.
+       make-up carries no hard-coded "+": auto-gain can attenuate. #}
+    <div class="ro-cell"><span class="k">GR avg</span><span class="v">{{ '%.1f' % item.readout.gr_avg }} dB</span></div>
+    <div class="ro-cell"><span class="k">GR peak</span><span class="v">{{ '%.1f' % item.readout.gr_peak }} dB</span></div>
+    <div class="ro-cell"><span class="k">engaged</span><span class="v">{{ '%.1f' % item.readout.get('engaged_pct', 0.0) }} %</span></div>
+    <div class="ro-cell"><span class="k">make-up</span><span class="v">{{ '%+.1f' % item.readout.makeup }} dB</span></div>
+    <div class="ro-cell"><span class="k">chain in</span><span class="v">{{ '%.1f' % item.readout.in_db }} dB</span></div>
+    <div class="ro-cell"><span class="k">chain out</span><span class="v">{{ '%.1f' % item.readout.out_db }} dB</span></div>
+  </div>
+</form>

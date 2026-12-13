@@ -1,0 +1,25 @@
+{# ──────────────────────────────────────────────────────────
+   _coach_rail.html · Coach (Direction B) rail.
+   The 5-step workflow list with a ◂ NOW marker. Read-only — derived
+   entirely from `coach` (ui_state._coach_model); lives inside the
+   #action-rail OOB target so every rail swap keeps it current.
+─────────────────────────────────────────────────────────── #}
+{% if coach is defined %}
+{% set _labels = {'sources':   'Load sources',
+                  'shape':     'Shape the morph',
+                  'algorithm': 'Pick the engine',
+                  'render':    'Render stage 1',
+                  'effects':   'Add effects'} %}
+<div class="rail-section coach-rail">
+  <div class="head"><span class="num">☞</span> Workflow</div>
+  <ol class="coach-steps">
+    {% for s in coach.steps %}
+    <li class="coach-step is-{{ s.status }}">
+      <span class="coach-puck">{{ '✓' if s.status == 'done' else '' }}</span>
+      <span class="coach-label">{{ _labels[s.key] }}</span>
+      {% if s.status == 'now' %}<span class="coach-now">◂ NOW</span>{% endif %}
+    </li>
+    {% endfor %}
+  </ol>
+</div>
+{% endif %}

@@ -1,0 +1,140 @@
+{# ──────────────────────────────────────────────────────────
+   _master_panel.html · THE STAGE-2 STRIP.
+
+   Was a second output card (its own head, Play/Stop, save anchor, waveform
+   and meta). With FX no longer a separate stage in the UI, two output cards
+   showing two stages of one signal is the old model, so this reduces to a
+   strip INSIDE the one output card: what feeds the chain, the button that
+   runs it, the tail, and the Stage-2 status.
+
+   Its head's jobs did not vanish — they merged upward. Play, save and the
+   waveform now follow whatever is being auditioned (see
+   `_morph_output_panel.html`, `_has_fx`), so there is exactly one of each
+   instead of two that disagreed about which stage they meant.
+
+   ⚠ It KEEPS id="master-panel": that is an OOB swap target, which is
+   the stated reason the spec gives for reducing rather than deleting it.
+
+   ⚠ /effects still includes this file as a column of its own and wraps it in
+   a card there — that page is the no-JS fallback for the deleted view system.
+
+   Required context: fx, stage2, state
+─────────────────────────────────────────────────────────── #}
+{% from '_macros.html' import num %}
+<div class="panel" id="master-panel">
+  {# The render-source toggle. Was specified as a repurposed
+     `.out-toggle`; it CANNOT keep that class, because app_v2.js's view block
+     binds click on `.out-toggle .opt` and preventDefault()s it, so the
+     repurposed control would be swallowed by a handler this pass must not
+     edit. Renamed, so the old delegated handler matches nothing and dies
+     with the view block. Real submits, not client-side state. #}
+  <form class="source-toggle-form" method="post" hx-push-url="false"
+        action="{{ url_for('set_fx_source') }}">
+    <div class="seg source-toggle" role="group" aria-label="Render source">
+      <button type="submit" name="select" value="morph"
+              class="opt {% if state.render_source == 'morph' %}is-active{% endif %}"
+              aria-pressed="{{ 'true' if state.render_source == 'morph' else 'false' }}">MORPH ▸ FX</button>
+      <button type="submit" name="select" value="source"
+              class="opt {% if state.render_source == 'source' %}is-active{% endif %}"
+              aria-pressed="{{ 'true' if state.render_source == 'source' else 'false' }}">SOURCE ▸ FX</button>
+    </div>
+  </form>
+  {# The second row is ALWAYS rendered, at one fixed height, so picking a mode
+     cannot move the card. In MORPH it is the render's own fingerprint; in
+     SOURCE it is the picker, and it prompts when nothing is chosen. #}
+  <div class="source-detail">
+    {% if state.render_source == 'source' %}
+      <form method="post" hx-push-url="false" action="{{ url_for('set_fx_source') }}"
+            onchange="this.requestSubmit()">
+        <select name="select" class="input" aria-label="Which source feeds the effects">
+          {% if not state.render_source_ref %}<option value="source" selected>— choose a source —</option>{% endif %}
+          {% for src in state.sources if src.is_active %}
+            <option value="{{ src.id }}" {% if state.render_source_ref == src.id %}selected{% endif %}>Source {{ src.id }}</option>
+          {% endfor %}
+          {# "Previous render" is the FX output fed back. The spec gates this
+             on stage1.ready; gated on a STAGE-2 render instead, because with
+             no previous FX render there is nothing to feed back and the
+             option would resolve to the morph output under another name —
+             the silent fallback. #}
+          {% if stage2.ready %}<option value="fx" {% if state.render_source_ref == 'previous' %}selected{% endif %}>Previous render</option>{% endif %}
+        </select>
+      </form>
+    {% else %}
+      <span class="source-detail-meta">
+        {% if stage1.ready %}Stage 1 · {{ '%.1f' % stage1.length }} s · rendered {{ stage1.age }} ago{% else %}Stage 1 · waiting for a render{% endif %}
+      </span>
+    {% endif %}
+  </div>
+  {# ⚠ Both of these came from `_fx_source.html` and must NOT go with it.
+
+     The FEEDBACK note: selecting "Previous render" before there is one falls
+     back to the morph output. The fallback is correct (there is nothing else
+     on the first pass) but it was SILENT — the card drew the morph waveform
+     while the selector read FX. `_feedback_fell_back` is the one predicate
+     the render warning also reads, so the note and the audio cannot disagree.
+
+     The OVERRIDE chip: SEND → "FX src" writes `_fx_source_bytes`, and an
+     override supersedes the selector. Without a way to see and clear one,
+     the toggle would read MORPH ▸ FX while rendering a sent clip. #}
+  {% if fx.source.feedback_fallback %}
+    <div class="fx-source-note" role="note">showing Morph Output — no FX render to feed back yet</div>
+  {% endif %}
+  {% if fx.source.filename %}
+  <div class="fx-source-load">
+    <span class="fx-source-clip" title="loaded clip overrides the render source">⤓ {{ fx.source.filename }}</span>
+    <form method="post" hx-push-url="false" action="{{ url_for('set_fx_source') }}">
+      <button class="chip ghost sm" name="clear_override" value="1">use selector</button>
+    </form>
+  </div>
+  {% endif %}
+  <div class="master-run">
+    <form method="post" hx-push-url="false" action="{{ url_for('render_stage_2') }}">
+      <button class="btn sm {% if fx.stage1_stale %}warn{% else %}secondary{% endif %} full-width">▶ RENDER FX</button>
+    </form>
+  </div>
+  {# Stage 2's own status line, the mirror of the
+     Stage-1 line in _morph_output_panel.html. Stage 2 had NO outcome surface
+     at all: RENDER FX either worked or the page came back looking untouched,
+     which is exactly the owner report "RENDER FX does nothing, no reason
+     given". `6b7009f` wrote the reason into s['stage1']['_warnings'] — a list
+     no template renders — so the defect outlived its fix.
+
+     ALWAYS rendered, one fixed row, three mutually exclusive branches: turning
+     a refusal on and off cannot move the strip. The headline is capped
+     server-side and ellipsised in CSS; the full text is in the title here and
+     in the generation log in full.
+
+     This file renders EXACTLY ONCE per page on both /morph (inside the output
+     card) and /effects (wrapped as its own card), so one line covers both. #}
+  {% set _s2 = stage2.outcome %}
+  {# The stale-Stage-1 ⚠ shares this row, in its fixed-width slot at the
+     row's right edge, so the RENDER FX button above can span the full card
+     width like RENDER STAGE 1. #}
+  <div class="master-status">
+    <span class="master-status-text">
+    {% if _s2 and _s2.kind != 'ok' %}
+      <span class="warn">⚠</span> <span class="render-outcome" title="{{ _s2.text }}">{{ _s2.headline }}</span>
+    {% elif stage2.ready %}
+      <span class="ok">●</span> Stage 2 · {{ '%.1f' % stage2.length }} s output
+    {% else %}
+      <span class="pending">●</span> No effects render yet
+    {% endif %}
+    </span>
+    {# ⚠ Owner 2026-08-02 — "i dont want warnings moving sections of the UI".
+       This was a full-width prose block that appeared and disappeared with
+       `stage1_stale`, shoving the whole card. It is now the same ⚠ + hover
+       treatment the render warnings already use, in a slot that ALWAYS
+       renders, so appearing costs zero pixels. #}
+    <span class="warn-slot">{% if fx.stage1_stale %}<span class="warn-dot" tabindex="0" role="button"
+          aria-label="Stage 1 is stale"
+          title="Morph params changed — re-render Stage 1 first for an accurate Stage 2 result."
+          data-info="Morph params changed since the last Stage 1 render. Re-render Stage 1 first, or the effects will process the previous morph.">⚠</span>{% endif %}</span>
+  </div>
+  {# Bounded Stage-2 tail. Adds up to 10 s of silence before the
+     chain so reverb/delay ring out past the Stage-1 boundary. Laid out on the
+     same label · control · unit columns as the render levers above. #}
+  <label class="tail-field" title="Adds up to 10 s of silence before the effects so reverb/delay can ring out past the Stage-1 boundary — bounded, so the file may still end mid-decay.">
+    <span class="lbl">Tail</span>
+    {{ num('fx_tail_seconds', fx.tail_seconds, 'compact', '0.1', min_v=0, max_v=10) }}<span class="fx-unit">s</span>
+  </label>
+</div>

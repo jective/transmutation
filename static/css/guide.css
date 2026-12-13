@@ -1,0 +1,137 @@
+/* ══════════════════════════════════════════════════════════════════
+   guide.css — the user-guide page (templates/guide.html).
+
+   Loaded ONLY by that page. It is a normal-flow scrolling document, not
+   the fixed 1920x1080 stage, so it undoes the two things app.css does to
+   <body> for the studio's benefit and then styles prose.
+
+   Every colour is a token, so both themes follow without a second set of
+   rules — the same contract the rest of the app keeps.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* app.css pins the studio's body to the viewport and kills its scroll. A
+   document has to scroll and has to grow past one screen. */
+body.guide-body {
+  position: static;
+  overflow: auto;
+  height: auto;
+  min-height: 100vh;
+  margin: 0;
+  background: var(--bg-page);
+  color: var(--ink-2);
+  font-family: var(--ff-sans, system-ui, sans-serif);
+  font-size: 15px;
+  line-height: 1.65;
+}
+
+/* ── the bar ─────────────────────────────────────────────────────── */
+.guide-bar {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; gap: var(--s-3);
+  height: 44px; padding: 0 var(--s-4);
+  background: var(--bg-panel);
+  border-bottom: 1px solid var(--line);
+}
+.guide-back {
+  font-family: var(--ff-mono); font-size: 11px;
+  letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--cyan); text-decoration: none;
+  padding: 5px 10px; border: 1px solid var(--line-2); border-radius: 3px;
+}
+.guide-back:hover { border-color: var(--cyan); }
+.guide-bar-title {
+  font-family: var(--ff-mono); font-size: 12px;
+  letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink);
+}
+.guide-bar-ver {
+  font-family: var(--ff-mono); font-size: 10px; color: var(--ink-3);
+  margin-left: auto;
+}
+
+/* ── layout ──────────────────────────────────────────────────────── */
+.guide-layout {
+  display: grid;
+  grid-template-columns: 236px minmax(0, 1fr);
+  gap: var(--s-6, 32px);
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: var(--s-5, 24px) var(--s-4) 96px;
+  align-items: start;
+}
+
+.guide-toc {
+  position: sticky; top: 68px;
+  max-height: calc(100vh - 96px); overflow-y: auto;
+  font-size: 13px;
+}
+.guide-toc-head {
+  font-family: var(--ff-mono); font-size: 10px;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink-3); margin-bottom: 10px;
+}
+.guide-toc ul { list-style: none; margin: 0; padding: 0; }
+.guide-toc li { margin: 0 0 2px; }
+.guide-toc a {
+  display: block; padding: 3px 8px; border-radius: 3px;
+  color: var(--ink-2); text-decoration: none; line-height: 1.4;
+}
+.guide-toc a:hover { background: var(--bg-panel-2); color: var(--ink); }
+.guide-toc .lvl-1 > a { color: var(--cyan); font-family: var(--ff-mono);
+  font-size: 11px; letter-spacing: 0.08em; text-transform: uppercase;
+  margin-top: 12px; }
+.guide-toc .lvl-2 > a { padding-left: 16px; }
+
+/* ── prose ───────────────────────────────────────────────────────── */
+.guide-doc { min-width: 0; }              /* or a wide table stretches the grid */
+.guide-doc h1, .guide-doc h2, .guide-doc h3, .guide-doc h4 {
+  color: var(--ink); line-height: 1.25;
+  /* the sticky bar must not cover a heading jumped to from the contents */
+  scroll-margin-top: 60px;
+}
+.guide-doc h1 {
+  font-family: var(--ff-mono); font-size: 22px;
+  letter-spacing: 0.10em; text-transform: uppercase;
+  color: var(--cyan);
+  margin: 46px 0 18px; padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.guide-doc > h1:first-child { margin-top: 6px; }
+.guide-doc h2 { font-size: 19px; margin: 38px 0 12px; }
+.guide-doc h3 { font-size: 16px; margin: 28px 0 8px; }
+.guide-doc h4 { font-size: 14px; margin: 22px 0 6px; color: var(--ink-2); }
+.guide-doc p { margin: 0 0 14px; max-width: 74ch; }
+.guide-doc ul, .guide-doc ol { margin: 0 0 16px; padding-left: 22px; max-width: 74ch; }
+.guide-doc li { margin: 0 0 6px; }
+.guide-doc strong { color: var(--ink); font-weight: 600; }
+.guide-doc a { color: var(--cyan); }
+.guide-doc hr { border: 0; border-top: 1px solid var(--line); margin: 34px 0; }
+.guide-doc code {
+  font-family: var(--ff-mono); font-size: 0.88em;
+  background: var(--bg-panel-2);
+  padding: 1px 5px; border-radius: 3px; color: var(--ink);
+}
+.guide-doc pre {
+  background: var(--bg-panel); border: 1px solid var(--line);
+  border-radius: 5px; padding: 13px 15px; margin: 0 0 18px;
+  overflow-x: auto;                        /* code scrolls; the PAGE never does */
+}
+.guide-doc pre code { background: none; padding: 0; font-size: 12.5px; line-height: 1.5; }
+
+/* A wide table scrolls inside its own box. Without the wrapper (and the
+   min-width:0 above) it would widen the grid column and push the whole
+   document sideways. */
+.tbl-wrap { overflow-x: auto; margin: 0 0 20px; }
+.guide-doc table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
+.guide-doc th, .guide-doc td {
+  border: 1px solid var(--line); padding: 7px 10px;
+  text-align: left; vertical-align: top;
+}
+.guide-doc th {
+  background: var(--bg-panel); color: var(--ink);
+  font-weight: 600; white-space: nowrap;
+}
+
+@media (max-width: 860px) {
+  .guide-layout { grid-template-columns: minmax(0, 1fr); }
+  .guide-toc { position: static; max-height: none; margin-bottom: 24px; }
+}

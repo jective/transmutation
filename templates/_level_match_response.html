@@ -1,0 +1,43 @@
+{# ──────────────────────────────────────────────────────────
+   _level_match_response.html · the fragment payload for MATCH RMS / MATCH PEAK
+
+   Sibling of `_upload_response.html`, separate because Level Match also clears
+   the Analyze recommendation and pushes an undo entry.
+
+   Level Match used to answer `204 + HX-Refresh: true`, which htmx turns into
+   window.location.reload(). A navigation GET carries no `X-TM-Tab` (that header
+   is attached by the htmx:configRequest listener, which only fires for htmx
+   requests), so the server rendered the LEGACY SINGLETON — an empty studio —
+   the browser painted it, and app_v2.js then re-fetched the real state. Two
+   renders and a flash of a different app per press. See `_refresh_response`.
+
+   Every id below is picked out by the form's `hx-select-oob` in
+   `_source_tools.html`. Why each one is here:
+
+     #source-card-A..D      `gain_db` is rewritten on every active source
+     #action-rail           `fx.stage1_stale` flips true
+     #morph-output-panel    same
+     #source-tools          the primary target; its own enable gate recomputes
+     #source-analysis-panel the route sets `source_analysis = None`
+     #utility-bar           the undo stack grew — `.undo-next` and both button
+                            titles read `state.undo_available` / `undo_label`
+
+   ⚠ `#source-tools` is deliberately ABSENT from the hx-select-oob list. It is
+   the primary target, and listing it there too would swap it twice.
+
+   ⚠ Known gap (accepted for the beta): `stage1_stale` also moves the coach
+   model's `next_action`, which every `panel_head(step=…)` puck reads. Only two
+   of those heads are in this payload, so the Effect Chain head keeps its
+   "next" ring until an unrelated swap. Widening the list means four more ids
+   in a hand-maintained set, which is the enumeration problem that produced
+   three packaging defects on 2026-08-11 — so it is recorded rather than
+   papered over.
+─────────────────────────────────────────────────────────── #}
+{% for source in state.sources %}
+  {% include '_source_card.html' %}
+{% endfor %}
+{% include '_action_rail.html' %}
+{% include '_morph_output_panel.html' %}
+{% include '_source_tools.html' %}
+{% include '_source_analysis_panel.html' %}
+{% include '_utility_bar.html' %}

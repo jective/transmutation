@@ -1,0 +1,43 @@
+{# ──────────────────────────────────────────────────────────
+   _wizard_step_single_2.html · Character.
+   Five curated engine cards → POST /set/algorithm (field `algorithm`,
+   real engine_key values — correct 'hps' to 'hpss' to
+   match the REGISTRY key). Every engine stays reachable in the studio.
+   The count used to be hard-coded as 13
+   here and in the visible hint below; the REGISTRY holds 14. Both now
+   derive it from state.algorithms so it cannot drift again.
+─────────────────────────────────────────────────────────── #}
+{% set _engine_count = state.algorithms|length %}
+{# set_algorithm stores the engine CODE (TRN/GRN/…) in morph_algorithm;
+   the cards post engine_key values — map key→code for the highlight #}
+{% set _key2code = {} %}
+{% for a in state.algorithms %}{% set _ = _key2code.update({a.engine_key: a.code}) %}{% endfor %}
+{# Was `state.morph_algorithm or 'TRN'`, which
+   highlighted the recorded pick even when the engine had moved on (a loaded
+   preset, or a blend mix dragged to zero). `active_engine` is the resolver
+   the renderer itself reads. #}
+{% set _picked = state.active_engine or 'STFT' %}
+<div class="wiz-step-body">
+  <div class="wiz-hero">How should they merge?</div>
+  <p class="wiz-lead">Each character is a different morph engine. Classic is the
+    default — start there, then come back and compare.</p>
+
+  <div class="wiz-card-grid">
+    {% for key, nm, blurb in [
+         ('transport', 'Fusion',  'Melts the two sounds into one coherent voice — the signature morph.'),
+         ('nmf',       'Layered', 'Splits timbre from rhythm and morphs each on its own path — strong when the sources differ wildly.'),
+         ('stft',      'Classic', 'The straightforward spectral blend — smooth, predictable, crossfade-like.'),
+         ('formant',   'Vocal',   'Drives one sound through the other\'s resonances — talky, voice-like results.'),
+         ('granular',  'Grains',  'Rebuilds the morph from tiny grains — textural, scattered, alive.')] %}
+    <form method="post" hx-push-url="false" action="{{ url_for('set_algorithm') }}" class="contents-form">
+      <button type="submit" name="algorithm" value="{{ key }}"
+              class="wiz-card{% if _key2code[key] == _picked %} is-selected{% endif %}">
+        <span class="wiz-card-title">{{ nm }}</span>
+        <span class="wiz-card-blurb">{{ blurb }}</span>
+      </button>
+    </form>
+    {% endfor %}
+  </div>
+
+  <p class="wiz-hint-text">all {{ _engine_count }} engines live in the studio</p>
+</div>

@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 14" width="20" height="14" role="img" aria-label="Jective">
+<title>Jective</title>
+<g transform="translate(10 7)">
+<circle cx="-3.13" r="5.91" fill="none" stroke="#231a14" stroke-opacity="0.9" stroke-width="1.25"/>
+<circle cx="3.13" r="5.91" fill="none" stroke="#231a14" stroke-opacity="0.9" stroke-width="1.25"/>
+<path d="M0 -5.01A5.91 5.91 0 0 1 0 5.01A5.91 5.91 0 0 1 0 -5.01Z" fill="#6e3718"/>
+</g>
+</svg>

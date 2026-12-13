@@ -1,0 +1,50 @@
+{# ──────────────────────────────────────────────────────────
+   _wizard_step_single_1.html · Sources.
+   Plain boosted <form> uploads → POST /source/A · /source/B (field
+   `file`) — NOT the [data-wave] drop surface, so no OOB-id stubs are
+   needed. MATCH LOUDNESS → the existing /source/level_match (rms).
+─────────────────────────────────────────────────────────── #}
+{% set _srcs = {} %}
+{% for s in state.sources %}{% if s.id in ('A', 'B') %}{% set _ = _srcs.update({s.id: s}) %}{% endif %}{% endfor %}
+<div class="wiz-step-body">
+  <div class="wiz-hero">Load two sounds.</div>
+  <p class="wiz-lead">The morph blends A into B. Any wav / flac / aiff / ogg / mp3 —
+    a few seconds of sustained material works best for a first morph.</p>
+
+  <div class="wiz-source-grid">
+    {% for sid in ('A', 'B') %}
+    {% set src = _srcs[sid] %}
+    <form method="post" hx-push-url="false" action="{{ url_for('source_action', id=sid) }}"
+          enctype="multipart/form-data" class="wiz-source-item">
+      <label class="wiz-drop{% if src.filename %} is-loaded{% endif %}"
+             data-file-trigger tabindex="0" role="button"
+             aria-label="Choose audio for source {{ sid }}">
+        {% if src.filename %}
+          <span class="wiz-drop-letter identity-{{ 'cyan' if sid == 'A' else 'orange' }}">{{ sid }}</span>
+          <span class="wiz-drop-name">{{ src.filename }}</span>
+          <span class="wiz-drop-meta">{{ '%.1f' % src.duration }} s · {{ (src.sample_rate / 1000)|round(1) }} k · click to replace</span>
+        {% else %}
+          <span class="wiz-drop-letter">{{ sid }}</span>
+          <span class="wiz-drop-name">choose source {{ sid }}…</span>
+          <span class="wiz-drop-meta">browse for an audio file</span>
+        {% endif %}
+        <input type="file" name="file" accept=".wav,.flac,.aif,.aiff,.ogg,.mp3"
+               class="hidden-input" onchange="this.form.requestSubmit()">
+      </label>
+      {% if src.compatibility %}
+      <span class="info-dot wiz-compat-dot" tabindex="0" role="button"
+            aria-label="Source {{ sid }} compatibility details"
+            data-info="{{ src.compatibility | map(attribute='text') | join(' ') }}">i</span>
+      {% endif %}
+    </form>
+    {% endfor %}
+  </div>
+
+  {% set _both = _srcs['A'].filename and _srcs['B'].filename %}
+  <form method="post" hx-push-url="false" action="{{ url_for('level_match_sources') }}" class="wiz-inline-action">
+    <input type="hidden" name="mode" value="rms">
+    <button type="submit" class="btn secondary" {% if not _both %}disabled{% endif %}
+            title="{% if _both %}nudge the gains so both sources sit at the same loudness{% else %}load both sources first{% endif %}">MATCH LOUDNESS</button>
+    <span class="wiz-hint-text">optional — evens the two levels so neither dominates the morph</span>
+  </form>
+</div>

@@ -1,0 +1,99 @@
+{# ──────────────────────────────────────────────────────────
+   _wizard_step_single_5.html · Effects.
+   Five treatments → POST /wizard/fx_preset (atomic recipe route),
+   then POST /render/stage2; save = hx-boost="false" anchor to the
+   existing /render/stage2/save. The full six-effect chain lives in
+   the studio (pipeline step 04).
+─────────────────────────────────────────────────────────── #}
+{% from '_macros.html' import num %}
+{% set _picked = state.wizard.fx_preset|default('') %}
+{% set _can2 = state.stage1.ready %}
+<div class="wiz-step-body">
+  <div class="wiz-hero">Finish the sound.</div>
+  <p class="wiz-lead">A treatment is a small effects chain applied to the morph.
+    Pick one, render stage 2, and compare — Dry is always safe.</p>
+
+  <div class="wiz-card-grid">
+    {% for key, nm, blurb in [
+         ('dry',    'Dry',    'No effects — the raw morph, exactly as rendered.'),
+         ('space',  'Space',  'A room around it — medium reverb, gentle mix.'),
+         ('warm',   'Warm',   'Tape saturation into a slow 2:1 compressor — thicker and glued.'),
+         ('motion', 'Motion', 'A feeding tape echo — adds rhythm and depth.'),
+         ('deep',   'Deep',   'Subharmonic weight in a dark room — bigger and lower.')] %}
+    <form method="post" hx-push-url="false" action="{{ url_for('wizard_fx_preset') }}" class="contents-form">
+      <button type="submit" name="name" value="{{ key }}"
+              class="wiz-card{% if _picked == key %} is-selected{% endif %}">
+        <span class="wiz-card-title">{{ nm }}</span>
+        <span class="wiz-card-blurb">{{ blurb }}</span>
+      </button>
+    </form>
+    {% endfor %}
+  </div>
+
+  <form method="post" hx-push-url="false" action="{{ url_for('render_stage_2') }}">
+    <button type="submit" class="wiz-cta"
+            {% if not _can2 %}disabled title="render the morph first (step 4)"{% endif %}>▶  RENDER WITH EFFECTS</button>
+  </form>
+
+  {# Bounded Stage-2 tail (see the studio's Effect Output card). #}
+  <label class="tail-field wiz-tail" title="Adds up to 10 s of silence before the effects so reverb/delay can ring out — bounded, so the file may still end mid-decay.">
+    <span class="lbl">TAIL +s</span>
+    <div class="v-row">{{ num('fx_tail_seconds', fx.tail_seconds, 'compact', '0.1', min_v=0, max_v=10) }}<span class="fx-unit">s</span></div>
+  </label>
+
+  <div class="output">
+    <div class="output-wave" data-wave="stage2">
+      {% if stage2.ready %}
+      <div class="bars">
+        {% for v in stage2.output_waveform %}<i style="height: {{ (v * 100)|round }}%"></i>{% endfor %}
+      </div>
+      {% else %}
+      <div class="output-empty">RENDER WITH EFFECTS TO POPULATE</div>
+      {% endif %}
+    </div>
+    <div class="output-head">
+      {% if stage2.ready %}
+        <span>Stage 2 · {{ '%.1f' % stage2.length }} s · {{ (state.sample_rate / 1000)|round(1) }} k · 32-bit</span>
+        <div class="right">
+          <span>peak <b>{{ '%.1f' % stage2.peak }} dB</b></span>
+          <span>RMS <b>{{ '%.1f' % stage2.rms }} dB</b></span>
+          {% if stage2.limited and stage2.limited > 0 %}
+            <span class="text-warn" title="Soft limiter shaped peaks above 0.95 — see warnings for the amount">limited <b>{{ stage2.limited }}</b></span>
+          {% endif %}
+        </div>
+      {% else %}
+        <span class="text-muted">— · — · —</span>
+        <div class="right text-muted"><span>peak <b>—</b></span><span>RMS <b>—</b></span></div>
+      {% endif %}
+    </div>
+  </div>
+
+  {# Play/Stop — same transport contract as the studio's EFFECT OUTPUT head
+     (_master_panel.html): POST /transport action=fx|stop via fetch, played
+     through the selected Device Out (owner QA 2026-07-15: "need a play
+     button on the effects page of wizard"). The save control moved to the
+     nav's terminal slot (_wizard_nav.html) — owner QA same round. #}
+  {% set _sd_ok = state.sounddevice_available %}
+  {% set _play_disabled = (not stage2.ready) or (not _sd_ok) %}
+  {% set _play_active   = (device.playing == 'fx') %}
+  {% if not _sd_ok %}
+    {% set _play_title = 'sounddevice not installed · playback disabled' %}
+  {% elif not stage2.ready %}
+    {% set _play_title = 'render with effects first' %}
+  {% else %}
+    {% set _play_title = 'Play the effected output through Device Out' %}
+  {% endif %}
+  <div class="wiz-inline-action">
+    <button type="button" data-transport="fx"
+            class="chip{% if _play_active %} secondary{% endif %}"
+            title="{{ _play_title }}"
+            {% if _play_disabled %}disabled{% endif %}
+            onclick="{% if not _play_disabled %}fetch('{{ url_for('transport') }}', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded','HX-Request':'true'}, body:'action=fx'}){% else %}return false;{% endif %}"><span class="text-cyan">▶</span> Play</button>
+    <button type="button" data-transport="stop"
+            class="chip"
+            title="{% if _sd_ok %}Stop playback{% else %}sounddevice not installed · playback disabled{% endif %}"
+            {% if not _sd_ok %}disabled{% endif %}
+            onclick="{% if _sd_ok %}fetch('{{ url_for('transport') }}', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded','HX-Request':'true'}, body:'action=stop'}){% else %}return false;{% endif %}">■ Stop</button>
+    <span class="wiz-hint-text">the full six-effect chain — and everything else — lives in the studio</span>
+  </div>
+</div>

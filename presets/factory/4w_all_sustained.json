@@ -1,0 +1,1138 @@
+{
+  "fft": 8192,
+  "overlap": 8,
+  "length": 10.0,
+  "channels": 4,
+  "morph_algorithm": "ERB",
+  "preprocess": {
+    "env_follow": false,
+    "env_dir": "A \u25b8 B",
+    "smooth": 20,
+    "agc": "off",
+    "agc_atk": 50,
+    "agc_rel": 200,
+    "conform_mode": "off",
+    "conform_reference": "middle",
+    "conform_strength": 0.5,
+    "conform_smooth": 0.35,
+    "conform_pitch_sensitivity": 5.0,
+    "conform_pitch_protect": true
+  },
+  "engine": {
+    "mode": "pad",
+    "amp": 1.0,
+    "curve_nodes": [
+      {
+        "x": 0.0,
+        "y": 0.0,
+        "tension": 0.0
+      },
+      {
+        "x": 1.0,
+        "y": 1.0,
+        "tension": 0.0
+      }
+    ],
+    "tension": 0.0,
+    "pad_x": 0.5,
+    "pad_y": 0.5,
+    "recording": false,
+    "xy_automation": true,
+    "xy_envelopes": {
+      "x": [
+        {
+          "x": 0.0,
+          "y": 0.0,
+          "tension": 0.0
+        },
+        {
+          "x": 0.018627,
+          "y": 0.005117,
+          "tension": 0.0
+        },
+        {
+          "x": 0.037255,
+          "y": 0.020138,
+          "tension": 0.0
+        },
+        {
+          "x": 0.055882,
+          "y": 0.044483,
+          "tension": 0.0
+        },
+        {
+          "x": 0.07451,
+          "y": 0.077479,
+          "tension": 0.0
+        },
+        {
+          "x": 0.093137,
+          "y": 0.118372,
+          "tension": 0.0
+        },
+        {
+          "x": 0.111765,
+          "y": 0.166339,
+          "tension": 0.0
+        },
+        {
+          "x": 0.130392,
+          "y": 0.220508,
+          "tension": 0.0
+        },
+        {
+          "x": 0.14902,
+          "y": 0.279966,
+          "tension": 0.0
+        },
+        {
+          "x": 0.167647,
+          "y": 0.343773,
+          "tension": 0.0
+        },
+        {
+          "x": 0.186275,
+          "y": 0.410973,
+          "tension": 0.0
+        },
+        {
+          "x": 0.204902,
+          "y": 0.480608,
+          "tension": 0.0
+        },
+        {
+          "x": 0.223529,
+          "y": 0.551724,
+          "tension": 0.0
+        },
+        {
+          "x": 0.242157,
+          "y": 0.623385,
+          "tension": 0.0
+        },
+        {
+          "x": 0.260784,
+          "y": 0.694679,
+          "tension": 0.0
+        },
+        {
+          "x": 0.279412,
+          "y": 0.76473,
+          "tension": 0.0
+        },
+        {
+          "x": 0.298039,
+          "y": 0.832701,
+          "tension": 0.0
+        },
+        {
+          "x": 0.316667,
+          "y": 0.87037,
+          "tension": 0.0
+        },
+        {
+          "x": 0.335294,
+          "y": 0.857114,
+          "tension": 0.0
+        },
+        {
+          "x": 0.353922,
+          "y": 0.843518,
+          "tension": 0.0
+        },
+        {
+          "x": 0.372549,
+          "y": 0.829628,
+          "tension": 0.0
+        },
+        {
+          "x": 0.391176,
+          "y": 0.81549,
+          "tension": 0.0
+        },
+        {
+          "x": 0.409804,
+          "y": 0.801147,
+          "tension": 0.0
+        },
+        {
+          "x": 0.428431,
+          "y": 0.786647,
+          "tension": 0.0
+        },
+        {
+          "x": 0.447059,
+          "y": 0.772033,
+          "tension": 0.0
+        },
+        {
+          "x": 0.465686,
+          "y": 0.757352,
+          "tension": 0.0
+        },
+        {
+          "x": 0.484314,
+          "y": 0.714105,
+          "tension": 0.0
+        },
+        {
+          "x": 0.502941,
+          "y": 0.647601,
+          "tension": 0.0
+        },
+        {
+          "x": 0.521569,
+          "y": 0.588253,
+          "tension": 0.0
+        },
+        {
+          "x": 0.540196,
+          "y": 0.53612,
+          "tension": 0.0
+        },
+        {
+          "x": 0.558824,
+          "y": 0.491174,
+          "tension": 0.0
+        },
+        {
+          "x": 0.577451,
+          "y": 0.45331,
+          "tension": 0.0
+        },
+        {
+          "x": 0.596078,
+          "y": 0.42234,
+          "tension": 0.0
+        },
+        {
+          "x": 0.614706,
+          "y": 0.398005,
+          "tension": 0.0
+        },
+        {
+          "x": 0.633333,
+          "y": 0.379973,
+          "tension": 0.0
+        },
+        {
+          "x": 0.651961,
+          "y": 0.383242,
+          "tension": 0.0
+        },
+        {
+          "x": 0.670588,
+          "y": 0.395685,
+          "tension": 0.0
+        },
+        {
+          "x": 0.689216,
+          "y": 0.407652,
+          "tension": 0.0
+        },
+        {
+          "x": 0.707843,
+          "y": 0.4191,
+          "tension": 0.0
+        },
+        {
+          "x": 0.726471,
+          "y": 0.429982,
+          "tension": 0.0
+        },
+        {
+          "x": 0.745098,
+          "y": 0.440253,
+          "tension": 0.0
+        },
+        {
+          "x": 0.763725,
+          "y": 0.449868,
+          "tension": 0.0
+        },
+        {
+          "x": 0.782353,
+          "y": 0.458783,
+          "tension": 0.0
+        },
+        {
+          "x": 0.80098,
+          "y": 0.466951,
+          "tension": 0.0
+        },
+        {
+          "x": 0.819608,
+          "y": 0.474327,
+          "tension": 0.0
+        },
+        {
+          "x": 0.838235,
+          "y": 0.480867,
+          "tension": 0.0
+        },
+        {
+          "x": 0.856863,
+          "y": 0.486525,
+          "tension": 0.0
+        },
+        {
+          "x": 0.87549,
+          "y": 0.491255,
+          "tension": 0.0
+        },
+        {
+          "x": 0.894118,
+          "y": 0.495013,
+          "tension": 0.0
+        },
+        {
+          "x": 0.912745,
+          "y": 0.497754,
+          "tension": 0.0
+        },
+        {
+          "x": 0.931373,
+          "y": 0.499431,
+          "tension": 0.0
+        },
+        {
+          "x": 0.95,
+          "y": 0.5,
+          "tension": 0.0
+        },
+        {
+          "x": 1.0,
+          "y": 0.5,
+          "tension": 0.0
+        }
+      ],
+      "y": [
+        {
+          "x": 0.0,
+          "y": 0.0,
+          "tension": 0.0
+        },
+        {
+          "x": 0.018627,
+          "y": 0.000569,
+          "tension": 0.0
+        },
+        {
+          "x": 0.037255,
+          "y": 0.002246,
+          "tension": 0.0
+        },
+        {
+          "x": 0.055882,
+          "y": 0.004987,
+          "tension": 0.0
+        },
+        {
+          "x": 0.07451,
+          "y": 0.008745,
+          "tension": 0.0
+        },
+        {
+          "x": 0.093137,
+          "y": 0.013475,
+          "tension": 0.0
+        },
+        {
+          "x": 0.111765,
+          "y": 0.019133,
+          "tension": 0.0
+        },
+        {
+          "x": 0.130392,
+          "y": 0.025673,
+          "tension": 0.0
+        },
+        {
+          "x": 0.14902,
+          "y": 0.033049,
+          "tension": 0.0
+        },
+        {
+          "x": 0.167647,
+          "y": 0.041217,
+          "tension": 0.0
+        },
+        {
+          "x": 0.186275,
+          "y": 0.050132,
+          "tension": 0.0
+        },
+        {
+          "x": 0.204902,
+          "y": 0.059747,
+          "tension": 0.0
+        },
+        {
+          "x": 0.223529,
+          "y": 0.070018,
+          "tension": 0.0
+        },
+        {
+          "x": 0.242157,
+          "y": 0.0809,
+          "tension": 0.0
+        },
+        {
+          "x": 0.260784,
+          "y": 0.092348,
+          "tension": 0.0
+        },
+        {
+          "x": 0.279412,
+          "y": 0.104315,
+          "tension": 0.0
+        },
+        {
+          "x": 0.298039,
+          "y": 0.116758,
+          "tension": 0.0
+        },
+        {
+          "x": 0.316667,
+          "y": 0.157064,
+          "tension": 0.0
+        },
+        {
+          "x": 0.335294,
+          "y": 0.245085,
+          "tension": 0.0
+        },
+        {
+          "x": 0.353922,
+          "y": 0.329516,
+          "tension": 0.0
+        },
+        {
+          "x": 0.372549,
+          "y": 0.409665,
+          "tension": 0.0
+        },
+        {
+          "x": 0.391176,
+          "y": 0.484909,
+          "tension": 0.0
+        },
+        {
+          "x": 0.409804,
+          "y": 0.554701,
+          "tension": 0.0
+        },
+        {
+          "x": 0.428431,
+          "y": 0.618571,
+          "tension": 0.0
+        },
+        {
+          "x": 0.447059,
+          "y": 0.676132,
+          "tension": 0.0
+        },
+        {
+          "x": 0.465686,
+          "y": 0.727079,
+          "tension": 0.0
+        },
+        {
+          "x": 0.484314,
+          "y": 0.742648,
+          "tension": 0.0
+        },
+        {
+          "x": 0.502941,
+          "y": 0.727967,
+          "tension": 0.0
+        },
+        {
+          "x": 0.521569,
+          "y": 0.713353,
+          "tension": 0.0
+        },
+        {
+          "x": 0.540196,
+          "y": 0.698853,
+          "tension": 0.0
+        },
+        {
+          "x": 0.558824,
+          "y": 0.68451,
+          "tension": 0.0
+        },
+        {
+          "x": 0.577451,
+          "y": 0.670372,
+          "tension": 0.0
+        },
+        {
+          "x": 0.596078,
+          "y": 0.656482,
+          "tension": 0.0
+        },
+        {
+          "x": 0.614706,
+          "y": 0.642886,
+          "tension": 0.0
+        },
+        {
+          "x": 0.633333,
+          "y": 0.62963,
+          "tension": 0.0
+        },
+        {
+          "x": 0.651961,
+          "y": 0.60136,
+          "tension": 0.0
+        },
+        {
+          "x": 0.670588,
+          "y": 0.569791,
+          "tension": 0.0
+        },
+        {
+          "x": 0.689216,
+          "y": 0.544102,
+          "tension": 0.0
+        },
+        {
+          "x": 0.707843,
+          "y": 0.523817,
+          "tension": 0.0
+        },
+        {
+          "x": 0.726471,
+          "y": 0.508423,
+          "tension": 0.0
+        },
+        {
+          "x": 0.745098,
+          "y": 0.497368,
+          "tension": 0.0
+        },
+        {
+          "x": 0.763725,
+          "y": 0.490079,
+          "tension": 0.0
+        },
+        {
+          "x": 0.782353,
+          "y": 0.485965,
+          "tension": 0.0
+        },
+        {
+          "x": 0.80098,
+          "y": 0.484427,
+          "tension": 0.0
+        },
+        {
+          "x": 0.819608,
+          "y": 0.484873,
+          "tension": 0.0
+        },
+        {
+          "x": 0.838235,
+          "y": 0.486724,
+          "tension": 0.0
+        },
+        {
+          "x": 0.856863,
+          "y": 0.48943,
+          "tension": 0.0
+        },
+        {
+          "x": 0.87549,
+          "y": 0.492479,
+          "tension": 0.0
+        },
+        {
+          "x": 0.894118,
+          "y": 0.495411,
+          "tension": 0.0
+        },
+        {
+          "x": 0.912745,
+          "y": 0.497834,
+          "tension": 0.0
+        },
+        {
+          "x": 0.931373,
+          "y": 0.499436,
+          "tension": 0.0
+        },
+        {
+          "x": 0.95,
+          "y": 0.5,
+          "tension": 0.0
+        },
+        {
+          "x": 1.0,
+          "y": 0.5,
+          "tension": 0.0
+        }
+      ]
+    },
+    "xy_pairing": "xy",
+    "xy_render_mode": "true4",
+    "xy_alg_pass1": "global",
+    "xy_alg_pass2": "global",
+    "xy_alg_final": "global",
+    "transient_aware": false,
+    "transient_strength": 0.5,
+    "transient_protect": 10.0,
+    "onset_align": false,
+    "onset_align_amount": 1.0,
+    "onset_align_leader": "a",
+    "mseg": {
+      "segments": [
+        {
+          "x": 0.0,
+          "y": 0.0,
+          "tension": 0.0
+        },
+        {
+          "x": 1.0,
+          "y": 1.0,
+          "tension": 0.0
+        }
+      ],
+      "loop_enabled": false,
+      "loop_start": 1
+    }
+  },
+  "algorithms": [
+    {
+      "code": "STFT",
+      "engine_key": "stft",
+      "mix": 0.0,
+      "params": [
+        {
+          "key": "power",
+          "label": "POWER",
+          "value": 1.0,
+          "kind": "number",
+          "min": 1.0,
+          "max": 6.0,
+          "step": 0.1,
+          "helper": "spectral contrast \u00b7 1.0=neutral (default) \u00b7 2.0=peak emphasis \u00b7 4.0=glassy/metallic (folded from SIN, consolidation 2026-08-01)"
+        }
+      ],
+      "helper": "IF-tracking phase vocoder \u00b7 POWER 1.0 renders unchanged"
+    },
+    {
+      "code": "SMS",
+      "engine_key": "sms",
+      "mix": 0.0,
+      "helper": "sinusoids + residual \u00b7 the top spectral peaks are tracked as partials and MIGRATE toward their nearest match in the other source, so they glide in frequency rather than fading out while a new one fades in underneath \u00b7 the noise floor is carried on a shared distribution (the same optimal-transport primitive TRN uses) so both beds fuse into one texture instead of both surviving audibly at the midpoint",
+      "params": [
+        {
+          "key": "peaks",
+          "label": "PEAKS",
+          "value": 256,
+          "kind": "number",
+          "min": 16,
+          "max": 1024,
+          "step": 1,
+          "helper": "sinusoidal peak count \u00b7 how much of the sound is treated as tuned partials rather than noise bed \u00b7 the cap only bites when the spectrum actually HAS that many peaks, so large FFTs feel it and small ones do not"
+        },
+        {
+          "key": "res_warp",
+          "label": "RESIDUAL",
+          "value": 1.0,
+          "kind": "number",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 0.01,
+          "helper": "noise-bed treatment \u00b7 1.0 (default) transports both residuals onto a shared quantile grid so the two noise floors FUSE \u00b7 0.0 is the legacy crossfade, where both floors survive together at the midpoint"
+        }
+      ]
+    },
+    {
+      "code": "FMT",
+      "engine_key": "formant",
+      "mix": 0.0,
+      "helper": "LPC cross-synthesis \u00b7 splits each frame into an excitation (the fine, buzzy detail) and a spectral envelope (the resonant shape \u2014 vocal tract, instrument body), blends the two envelopes and the two excitations separately, then remultiplies \u00b7 genuine cross-synthesis, not a spectral crossfade",
+      "params": [
+        {
+          "key": "order",
+          "label": "ORDER",
+          "value": 40,
+          "kind": "number",
+          "min": 4,
+          "max": 128,
+          "step": 1,
+          "helper": "LPC order"
+        }
+      ]
+    },
+    {
+      "code": "TRN",
+      "engine_key": "transport",
+      "mix": 0.0,
+      "helper": "optimal-transport spectral interpolation \u00b7 builds each source's cumulative spectral-energy distribution and finds, for every bin, its equal-quantile counterpart in the other, then carries both onto a shared grid before blending \u00b7 energy TRAVELS to where the matching energy sits rather than both fading in place, which is closer to a glissando than to a crossfade",
+      "params": [
+        {
+          "key": "warp",
+          "label": "WARP",
+          "value": 0.5,
+          "kind": "number",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 0.01,
+          "helper": "CDF warp strength \u00b7 0 = plain crossfade \u00b7 1 = full frequency-axis morph"
+        },
+        {
+          "key": "domain",
+          "label": "TRANSPORT",
+          "value": "ENERGY",
+          "kind": "select",
+          "options": [
+            "MAGNITUDE",
+            "ENERGY"
+          ],
+          "helper": "spectral mapping \u00b7 ENERGY (default) = conserves spectral power when regions stretch/compress (steadier partial balance) \u00b7 MAGNITUDE = the established warp character (byte-identical legacy sound) \u00b7 a different sound, not automatically better"
+        }
+      ]
+    },
+    {
+      "code": "NMF",
+      "engine_key": "nmf",
+      "mix": 0.0,
+      "helper": "non-negative matrix factorization \u00b7 factorizes the magnitude spectrogram into a small basis of spectral \u2018atoms\u2019 (timbre) and an activation matrix (when each fires \u2014 rhythm), then interpolates the two INDEPENDENTLY: source A's rhythm dressed in B's timbre, the reverse, or anything between \u00b7 builds its own representation, so it does not share the FFT grid \u00b7 falls back to STFT if scikit-learn is unavailable or the factorization fails",
+      "params": [
+        {
+          "key": "k",
+          "label": "RANK",
+          "value": 16,
+          "kind": "number",
+          "min": 2,
+          "max": 128,
+          "step": 1,
+          "helper": "decomposition rank"
+        },
+        {
+          "key": "timbre_alpha",
+          "label": "TIMBRE",
+          "value": "FOLLOW",
+          "kind": "select",
+          "options": [
+            "FOLLOW",
+            "0.00",
+            "0.25",
+            "0.50",
+            "0.75",
+            "1.00"
+          ],
+          "helper": "timbre = spectral character (NMF W\u00b7H bases) \u00b7 FOLLOW tracks the morph slider \u00b7 0.00=all-A timbre \u2026 1.00=all-B timbre (a fixed value DECOUPLES timbre from the morph)"
+        },
+        {
+          "key": "rhythm_alpha",
+          "label": "RHYTHM",
+          "value": "FOLLOW",
+          "kind": "select",
+          "options": [
+            "FOLLOW",
+            "0.00",
+            "0.25",
+            "0.50",
+            "0.75",
+            "1.00"
+          ],
+          "helper": "rhythm = activation timing (NMF H gains over time) \u00b7 FOLLOW tracks the morph slider \u00b7 0.00=all-A timing \u2026 1.00=all-B timing (a fixed value DECOUPLES rhythm from the morph)"
+        },
+        {
+          "key": "pairing",
+          "label": "PAIRING",
+          "value": "Legacy",
+          "kind": "select",
+          "options": [
+            "Legacy",
+            "Spectral",
+            "Spectral+Rhythm"
+          ],
+          "helper": "which A atom morphs into which B atom \u00b7 Legacy=by energy rank (historical) \u00b7 Spectral=by timbral shape \u00b7 Spectral+Rhythm=timbral shape + activation timing (Hungarian match)"
+        },
+        {
+          "key": "max_iter",
+          "label": "MAX ITER",
+          "value": 500,
+          "kind": "number",
+          "min": 200,
+          "max": 5000,
+          "step": 1,
+          "helper": "factorization passes \u00b7 the 'didn't converge' warning means raise this \u00b7 >2000 renders for minutes on long sources"
+        },
+        {
+          "key": "tol",
+          "label": "TOL",
+          "value": "1e-4",
+          "kind": "select",
+          "options": [
+            "1e-3",
+            "1e-4",
+            "1e-5",
+            "1e-6"
+          ],
+          "helper": "convergence tightness \u00b7 1e-3 fast \u00b7 1e-4 default \u00b7 1e-5 fine \u00b7 1e-6 max (cleaner, less-smeared, slower)"
+        }
+      ]
+    },
+    {
+      "code": "GRN",
+      "engine_key": "granular",
+      "mix": 0.0,
+      "helper": "corpus-based grain reconstruction \u00b7 slices source B into short grains and builds a feature corpus for them (loudness, spectral centroid, bandwidth, flatness, timbre shape), then for every output time-slot picks the best-matching B grain for what A is doing at that moment \u00b7 a granular mosaic that follows A's rhythm in B's material \u00b7 builds its own representation, so it does not share the FFT grid",
+      "params": [
+        {
+          "key": "size",
+          "label": "SIZE",
+          "value": 40,
+          "kind": "number",
+          "min": 5,
+          "max": 500,
+          "step": 1,
+          "helper": "grain size (ms) \u00b7 20\u201360 typical \u00b7 <5 thrashes"
+        },
+        {
+          "key": "jitter",
+          "label": "JITTER",
+          "value": 0.1,
+          "kind": "number",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 0.01,
+          "helper": "selection randomness"
+        },
+        {
+          "key": "match_mode",
+          "label": "MATCH",
+          "value": "RMS",
+          "kind": "select",
+          "options": [
+            "RMS",
+            "TONE",
+            "MFCC",
+            "HYBRID"
+          ],
+          "helper": "grain-matching basis \u00b7 RMS=energy \u00b7 TONE=pitch/spectral \u00b7 MFCC=timbre-shape \u00b7 HYBRID=all"
+        },
+        {
+          "key": "seed",
+          "label": "SEED",
+          "value": 42,
+          "kind": "seed",
+          "unlocked": false,
+          "helper": "RNG seed for determinism"
+        }
+      ]
+    },
+    {
+      "code": "ERB",
+      "engine_key": "erb",
+      "mix": 1.0,
+      "helper": "psychoacoustic envelope transfer \u00b7 ERB critical-band filterbank \u00b7 log-domain blend \u00b7 Tikhonov-regularised reconstruction",
+      "params": [
+        {
+          "key": "bands",
+          "label": "BANDS",
+          "value": 56,
+          "kind": "number",
+          "min": 20,
+          "max": 80,
+          "step": 1,
+          "helper": "20=broad envelope \u00b7 80=detailed timbre"
+        },
+        {
+          "key": "reg",
+          "label": "REG",
+          "value": 0.0001,
+          "kind": "number",
+          "min": 1e-05,
+          "max": 0.001,
+          "step": 1e-05,
+          "helper": "Tikhonov regularisation \u00b7 higher=smoother/stabler"
+        }
+      ]
+    },
+    {
+      "code": "PAR",
+      "engine_key": "partial",
+      "mix": 0.0,
+      "helper": "EXPERIMENTAL \u00b7 sinusoidal partial tracking \u00b7 pairs A and B partials and transports them, with a separate noise-residual lane \u00b7 by far the slowest engine (about 12\u00d7 STFT, and roughly double SMS which is next \u2014 though a 10 s morph still renders in a few seconds) \u00b7 NOT in the STFT domain, so blending it with the STFT family sums audio rather than spectra",
+      "params": [
+        {
+          "key": "envelope",
+          "label": "ENVELOPE",
+          "value": "transport",
+          "kind": "select",
+          "options": [
+            "off",
+            "blend",
+            "transport"
+          ],
+          "helper": "spectral envelope imposed on both lanes \u00b7 transport = relocate spectral mass, the default and the match for RESIDUAL transport \u00b7 blend = conventional interpolation \u00b7 off = the pre-F21 path, where the two lanes morph independently and disagree"
+        },
+        {
+          "key": "envelope_strength",
+          "label": "ENV AMT",
+          "value": 1.0,
+          "kind": "number",
+          "min": 0.0,
+          "max": 1.0,
+          "step": 0.01,
+          "helper": "how strongly the morphed envelope is imposed \u00b7 0 disables the envelope stage whatever ENVELOPE says \u00b7 1.0 = full"
+        },
+        {
+          "key": "travel",
+          "label": "TRAVEL",
+          "value": "matched",
+          "kind": "select",
+          "options": [
+            "off",
+            "matched",
+            "matched+free"
+          ],
+          "helper": "which partials may move \u00b7 matched = only partials paired between A and B, the default (F22b \u2014 most pairs on chaotic material never coexist, so this lets them travel anyway) \u00b7 matched+free = unmatched partials also migrate along the residual map (F22a \u2014 speculative, no measured benefit yet) \u00b7 off = partials crossfade in place"
+        },
+        {
+          "key": "residual_lane",
+          "label": "RESIDUAL",
+          "value": "transport",
+          "kind": "select",
+          "options": [
+            "transport",
+            "crossfade",
+            "off"
+          ],
+          "helper": "the noise bed \u00b7 transport = the noise TRAVELS with the morph, the default \u00b7 crossfade = the original behaviour, kept for A/B \u00b7 off = no residual lane at all, sinusoids only"
+        },
+        {
+          "key": "max_partials",
+          "label": "PARTIALS",
+          "value": 64,
+          "kind": "number",
+          "min": 8,
+          "max": 128,
+          "step": 1,
+          "helper": "maximum tracked partials per source \u00b7 64 default \u00b7 higher models more of the sound as sinusoids and is slower; lower leaves more to the residual lane"
+        }
+      ]
+    }
+  ],
+  "mod_routes": [],
+  "modulators": [],
+  "fx_mod_routes": [],
+  "fx_source_select": "morph",
+  "fx_tail_seconds": 0.0,
+  "mode": "pad",
+  "alg_mix": {
+    "ERB": 1.0
+  },
+  "fx_chain": [
+    {
+      "id": "compressor",
+      "slot_id": "compressor",
+      "effect_type": "compressor",
+      "order": 0,
+      "bypassed": true,
+      "hidden": true,
+      "params": {
+        "thr": -18.0,
+        "ratio": 4.0,
+        "knee": 6.0,
+        "atk": 0.01,
+        "rel": 0.1,
+        "auto_gain": true
+      }
+    },
+    {
+      "id": "filter",
+      "slot_id": "filter",
+      "effect_type": "filter",
+      "order": 1,
+      "bypassed": true,
+      "hidden": true,
+      "params": {
+        "mode": "lpf",
+        "cutoff": 1000,
+        "q": 0.7,
+        "adsr_amount": 0.0,
+        "adsr": {
+          "atk": 0.0,
+          "dcy": 0.0,
+          "sus": 1.0,
+          "rel": 0.0
+        }
+      }
+    },
+    {
+      "id": "saturation",
+      "slot_id": "saturation",
+      "effect_type": "saturation",
+      "order": 2,
+      "bypassed": true,
+      "hidden": true,
+      "params": {
+        "mode": "tape",
+        "drive": 0.5,
+        "mix": 1.0
+      }
+    },
+    {
+      "id": "reverb",
+      "slot_id": "reverb",
+      "effect_type": "reverb",
+      "order": 3,
+      "bypassed": true,
+      "hidden": true,
+      "params": {
+        "room_size": 0.5,
+        "damping": 0.5,
+        "pre_delay": 0.0,
+        "mix": 0.3
+      }
+    },
+    {
+      "id": "tapedelay",
+      "slot_id": "tapedelay",
+      "effect_type": "tapedelay",
+      "order": 4,
+      "bypassed": true,
+      "hidden": true,
+      "params": {
+        "time_ms": 350.0,
+        "feedback": 0.4,
+        "wow_flutter": 0.25,
+        "tone": 0.5,
+        "drive": 0.3,
+        "mix": 0.35
+      }
+    },
+    {
+      "id": "subharmonic",
+      "slot_id": "subharmonic",
+      "effect_type": "subharmonic",
+      "order": 5,
+      "bypassed": true,
+      "hidden": true,
+      "params": {
+        "mode": "both",
+        "amount": 0.5,
+        "tone": 0.3,
+        "mix": 1.0,
+        "attack": 20.0,
+        "release": 20.0
+      }
+    }
+  ],
+  "sources": {
+    "A": {
+      "id": "A",
+      "filename": "",
+      "is_active": false,
+      "enabled": false,
+      "duration": 0.0,
+      "sample_rate": 44100,
+      "channels": 1,
+      "sample_count": 0,
+      "waveform": [],
+      "adsr": {
+        "atk": 0.0,
+        "dcy": 0.0,
+        "sus": 1.0,
+        "rel": 0.0,
+        "a_tn": 0.0,
+        "r_tn": 0.0
+      },
+      "pitch": 0,
+      "reversed": false,
+      "gain_db": 0.0,
+      "trim_start": 0.0,
+      "trim_end": 1.0,
+      "conform_status": "raw",
+      "conform_note": ""
+    },
+    "B": {
+      "id": "B",
+      "filename": "",
+      "is_active": false,
+      "enabled": false,
+      "duration": 0.0,
+      "sample_rate": 44100,
+      "channels": 1,
+      "sample_count": 0,
+      "waveform": [],
+      "adsr": {
+        "atk": 0.0,
+        "dcy": 0.0,
+        "sus": 1.0,
+        "rel": 0.0,
+        "a_tn": 0.0,
+        "r_tn": 0.0
+      },
+      "pitch": 0,
+      "reversed": false,
+      "gain_db": 0.0,
+      "trim_start": 0.0,
+      "trim_end": 1.0,
+      "conform_status": "raw",
+      "conform_note": ""
+    },
+    "C": {
+      "id": "C",
+      "filename": "",
+      "is_active": false,
+      "enabled": false,
+      "duration": 0.0,
+      "sample_rate": 44100,
+      "channels": 1,
+      "sample_count": 0,
+      "waveform": [],
+      "adsr": {
+        "atk": 0.0,
+        "dcy": 0.0,
+        "sus": 1.0,
+        "rel": 0.0,
+        "a_tn": 0.0,
+        "r_tn": 0.0
+      },
+      "pitch": 0,
+      "reversed": false,
+      "gain_db": 0.0,
+      "trim_start": 0.0,
+      "trim_end": 1.0,
+      "conform_status": "raw",
+      "conform_note": ""
+    },
+    "D": {
+      "id": "D",
+      "filename": "",
+      "is_active": false,
+      "enabled": false,
+      "duration": 0.0,
+      "sample_rate": 44100,
+      "channels": 1,
+      "sample_count": 0,
+      "waveform": [],
+      "adsr": {
+        "atk": 0.0,
+        "dcy": 0.0,
+        "sus": 1.0,
+        "rel": 0.0,
+        "a_tn": 0.0,
+        "r_tn": 0.0
+      },
+      "pitch": 0,
+      "reversed": false,
+      "gain_db": 0.0,
+      "trim_start": 0.0,
+      "trim_end": 1.0,
+      "conform_status": "raw",
+      "conform_note": ""
+    }
+  },
+  "_name": "4W \u00b7 ALL SUSTAINED (pads/drones) \u00b7 ERB",
+  "_saved": "2026-08-13T00:00:00"
+}

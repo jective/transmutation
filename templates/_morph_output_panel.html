@@ -1,0 +1,317 @@
+{# ──────────────────────────────────────────────────────────
+   _morph_output_panel.html · Morph tab's "06 Morph Output" panel
+   Extracted from morph.html so it can be included standalone in
+   _upload_response.html (true server-side fragment swap).
+   Required context: stage1, state, engine
+     `engine` is read for the Amp trim. Both callers that
+     render the control already supply it; _wizard_step_single_4 sets
+     output_only=true and skips that whole block.
+─────────────────────────────────────────────────────────── #}
+{# with context — panel_head reads `coach` for the step pucks #}
+{% from '_macros.html' import panel_head, slider with context %}
+{# Play / Stop transport relocated from the Device Out
+   section in the action rail to here so they sit next to the output
+   the user just rendered. Buttons POST to /transport with
+   action=morph / action=stop and play through sounddevice on the
+   currently-selected Device Out. Pre-fix the panel head carried a
+   <a href="/render/stage1/preview"> link that the browser turned
+   into a full-page navigation (the WAV opened inline in the default
+   audio player, replacing the app). #}
+{# ONE output card. The card shows, plays and saves whatever is
+   currently being AUDITIONED: the Stage-2 result once there is one, the morph
+   render until then. That is the one reading of "one output card" that does
+   not silently drop the FX waveform — see the note above .output below. #}
+{# ONE card, EITHER waveform, user's choice.
+   `_fx_exists` is the fact; `_has_fx` is what the card is currently showing.
+   They used to be the same expression, which is why the card jumped to
+   Stage 2 the moment one existed and could never go back — the owner's
+   "waveform not reverting". `output_view` pins it; 'auto' keeps the old
+   behaviour of following the latest render, and a new Stage-2 render resets
+   to 'auto' (see render_stage_2).
+
+   ⚠ EVERYTHING downstream reads `_has_fx` — the waveform, the meta line, the
+   peak/RMS, Play, SAVE WAV and SEND. That is the card's existing contract
+   and it is why this is a one-line change rather than a second card: whatever
+   is on screen is what plays, what saves and what gets sent. #}
+{% set _fx_exists = (stage2 is defined and stage2.ready) and not output_only|default(false) %}
+{% set _has_fx = _fx_exists and state.output_view != 'stage1' %}
+{% set _out    = stage2 if _has_fx else stage1 %}
+{% set _sd_ok = state.sounddevice_available %}
+{% set _play_disabled = (not _out.ready) or (not _sd_ok) %}
+{% set _play_action   = 'fx' if _has_fx else 'morph' %}
+{% set _play_active   = (device.playing == _play_action) %}
+{% set _stop_disabled = not _sd_ok %}
+{% if not _sd_ok %}
+  {% set _play_title = 'sounddevice not installed · playback disabled' %}
+  {% set _stop_title = 'sounddevice not installed · playback disabled' %}
+{% elif not _out.ready %}
+  {% set _play_title = 'Render Stage 1 first' %}
+  {% set _stop_title = 'Stop playback' %}
+{% elif _has_fx %}
+  {% set _play_title = 'Play the effected output through Device Out — at the current dry/wet position' %}
+  {% set _stop_title = 'Stop playback' %}
+{% else %}
+  {% set _play_title = 'Play stage 1 output through Device Out' %}
+  {% set _stop_title = 'Stop playback' %}
+{% endif %}
+{% set _head_extra %}
+{# Owner ruling 2026-08-03 — the render-warning dot is GONE from this head.
+   It sat between the panel title and Play, and its width pushed the head past
+   col-3's 320px so the save button bled over the card's right border. It also
+   stood permanently lit for the mono-downmix notice, which describes the INPUT
+   rather than a defect, and a warning that is always on is not a warning.
+   The warnings themselves are untouched: they still feed the auto quality hint
+   and still show as the per-render `N warn` count in the generation log. #}
+<button type="button" data-transport="{{ _play_action }}"
+        class="chip{% if _play_active %} secondary{% endif %}"
+        title="{{ _play_title }}"
+        {% if _play_disabled %}disabled{% endif %}
+        onclick="{% if not _play_disabled %}fetch('{{ url_for('transport') }}', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded','HX-Request':'true'}, body:'action={{ _play_action }}'}){% else %}return false;{% endif %}"><span class="text-cyan">▶</span> Play</button>
+<button type="button" data-transport="stop"
+        class="chip"
+        title="{{ _stop_title }}"
+        {% if _stop_disabled %}disabled{% endif %}
+        onclick="{% if not _stop_disabled %}fetch('{{ url_for('transport') }}', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded','HX-Request':'true'}, body:'action=stop'}){% else %}return false;{% endif %}">■ Stop</button>
+{# Save control lives in the head next to Play/Stop. Labelled with the
+   download glyph + WAV (narrow) rather than a wide word label, so the whole
+   head fits the 320px col-3 without bleeding past the card's right border. #}
+{# No href at all while disabled: the JS
+   click/auxclick guard can't stop the browser context menu's "Open link",
+   and an href-less <a> is a true placeholder (no link semantics, nothing
+   to open). href renders only when the file actually exists. #}
+{# The save button states what it will WRITE. With FX rendered it
+   writes the crossfade at its current position, so it says so; that one
+   label is the whole dry/wet relationship expressed in the control that
+   consummates it. #}
+<a class="btn secondary sm save-wav{% if not _out.ready %} is-disabled-link{% endif %}"
+   {% if _out.ready %}href="{{ url_for('save_stage_2') if _has_fx else url_for('save_stage_1') }}" hx-boost="false" download
+   {% else %}aria-disabled="true" tabindex="-1"{% endif %}
+   title="{% if _has_fx %}Save the effected output at the current dry/wet position{% else %}Save WAV{% endif %}"><span class="save-wav-icon" aria-hidden="true">⤓</span>WAV{% if _has_fx %} · {{ (state.output_wet * 100)|round|int }}% WET{% endif %}</a>
+{% endset %}
+<div class="panel" id="morph-output-panel">
+  {# Owner QA 2026-08-09 — the title is EMPTY on purpose. This card shows
+     the Stage-2 waveform whenever FX are rendered, so "Morph Output" was a
+     wrong noun half the time, and its width is what pushed
+     `⤓ WAV · 100% WET` off the card's right edge. The step puck and the
+     meta line ("Stage 1"/"Stage 2 · 4.0 s · 44.1 k · 32-bit") already name
+     what is on screen, and they name it CORRECTLY, which the title could
+     not. Nothing replaced it: a card that says which stage it is holding
+     does not also need a heading that guesses. #}
+  {{ panel_head('06', '', '', _head_extra, step='render') }}
+  {# Owner redesign 2026-07-15 Stage B — the rail's "Render · Stage 1"
+     section merged into this card (one render+output card, mirroring the
+     EFFECT OUTPUT card's RENDER STAGE 2 + output composition). The wizard's
+     step 4 keeps its own CTA and sets output_only=true before including
+     this partial to skip the duplicate header. #}
+  {% if not output_only|default(false) %}
+  {% set _active_sources = state.sources | selectattr('is_active') | list | length %}
+  {% set _required = state.channels %}
+  {% set _can_render = _active_sources >= _required %}
+  <div class="panel-body render-block">
+    <form method="post" hx-push-url="false" action="{{ url_for('render_stage_1') }}">
+      {# Beacon when rendering stage 1 is the next action #}
+      <button class="btn primary full-width{% if coach is defined and coach.next_action in ('render_stage1', 'rerender_stage1') %} is-next{% endif %}"
+              {% if not _can_render %}disabled
+              title="Load {{ _required }} source{{ 's' if _required > 1 }} ({{ _required - _active_sources }} more needed)"{% endif %}>▶  RENDER STAGE 1</button>
+    </form>
+    <button type="button" class="btn sm danger full-width mt-1"
+            onclick="fetch('/render/abort', {method:'POST'})">■ ABORT RENDER</button>
+    {# The refusal reason goes in THIS slot, the
+       one that already says "● Done in 2.1 s". It is always rendered and the
+       three branches are mutually exclusive, so a refused render costs zero
+       pixels and nothing on the card moves — the constraint the 2026-08-03
+       dot ruling and the 2026-08-02 "warnings must not move sections of the
+       UI" ruling both turn on.
+
+       It reads `stage1.outcome`, NOT `stage1.warnings`: build_context appends
+       the pre-render envelope warning to the latter, and that is the permanent
+       always-on notice the dot was retired for. See the note in build_context.
+
+       ⚠ `outcome` describes the last ATTEMPT; `ready` describes whether audio
+       exists. They disagree exactly when a render is refused after an earlier
+       success, which is the case worth showing, so outcome is tested first. #}
+    {% set _oc = state.stage1.outcome %}
+    <div class="rail-render">
+      <span class="status">
+        {% if _oc and _oc.kind != 'ok' %}
+          <span class="warn">⚠</span> <span class="render-outcome" title="{{ _oc.text }}">{{ _oc.headline }}</span>
+        {% elif state.stage1.ready %}
+          <span class="ok">●</span> Done in {{ '%.1f' % state.stage1.elapsed }} s · {{ '%.1f' % state.stage1.length }} s output
+        {% else %}
+          <span class="pending">●</span> Not yet rendered
+        {% endif %}
+        <span id="render-elapsed" class="text-cyan-mono"></span>
+        <span id="render-percent" class="text-cyan-mono"></span>
+      </span>
+    </div>
+    {# Self-calibrating render-time estimate (partial so
+       /set/param can hx-swap-oob it live). #}
+    {% set est = state.render_estimate %}
+    {% include '_render_estimate.html' %}
+    {# The render levers, relocated from the top bar so they sit
+       with the estimate they drive. Its OWN form: it must NOT be nested
+       inside the RENDER STAGE 1 form (invalid HTML, and /render/stage1 would
+       receive globals). Same action and same field names as the bar, so
+       /set/globals is unchanged. #}
+    {# ⚠ Every row must contribute EXACTLY THREE grid cells. `display:
+       contents` on the labels means the cells flow into one grid, so a row
+       that renders two (no badge) pushes the next row's label into the value
+       column and the whole thing staircases. The badge therefore lives in a
+       slot that ALWAYS renders, empty or not — and the LENGTH unit sits in
+       the same slot. Owner-reported 2026-08-02. #}
+    <form class="render-levers" method="post" hx-push-url="false"
+          action="{{ url_for('set_globals') }}">
+      <label>
+        <span class="lbl">FFT<span class="info-dot lever-info" tabindex="0" role="button" aria-label="About FFT" aria-expanded="false" data-info="Analysis window, in samples. This is the frequency-versus-time trade: bigger windows resolve pitch more finely but blur when things happen, smaller ones keep transients crisp and smear pitch. 16384 is about 372 ms at 44.1 kHz — good for sustained and melodic material; 4096 or below suits percussion. Not every engine reads it: the badge beside this control says whether the selected engine uses the value as set, caps it internally, or ignores it entirely, and it has its own dot.">i</span></span>
+        <select class="input" name="fft" onchange="this.form.requestSubmit()">
+          {# 131072 added (validator already allows it).
+             1.5 s+ window: drone/sustained only, smears transients. #}
+          {% for n in [2048, 4096, 8192, 16384, 32768, 65536, 131072] %}
+            <option value="{{ n }}" {% if state.fft == n %}selected{% endif %}>{{ n }}</option>
+          {% endfor %}
+        </select>
+        {# Four states, and the precedence is inert > capped > 🐌 > ⚠:
+           if the engine ignores the lever, nothing else about the lever is
+           worth saying. `engine_fft_effective` is computed server-side from
+           the engine's OWN gate (render_estimate.effective_fft) — the ladder
+           is deliberately not restated here. #}
+        <span class="lever-badge-slot">
+        {% if not state.engine_reads_fft %}<span class="lever-badge" tabindex="0" role="button" aria-expanded="false" aria-label="FFT does not apply to this engine" title="{{ state.active_engine }} does not read the global FFT — this setting has no effect on the current engine." data-info="{{ state.active_engine }} ignores the global FFT. Measured: output is bit-identical from FFT 2048 to 65536. The value is still stored and applies to engines that do read it.">—</span>
+        {% elif state.engine_fft_effective %}<span class="lever-badge capped" tabindex="0" role="button" aria-expanded="false" aria-label="{{ state.active_engine }} caps this setting" title="{{ state.active_engine }} analyses at {{ state.engine_fft_effective }} regardless of the global FFT." data-info="{{ state.active_engine }} runs its own analysis at min(global, {{ state.engine_fft_effective }}). The global value still applies to every other stage and to engines that read it directly.">⇥ {{ state.engine_fft_effective }}</span>
+        {% elif state.fft >= 131072 %}<span class="lever-badge slow" title="Very large FFT — sustained/drone sources only; smears transients; slower render." tabindex="0" role="button" aria-expanded="false" aria-label="FFT cost warning" data-info="Very large FFT — sustained/drone sources only. Smears transients and slows the render considerably.">🐌</span>
+        {% elif state.fft >= 65536 %}<span class="lever-badge warn" title="Large FFT — long analysis window, great for tonal/sustained sources, smears transients." tabindex="0" role="button" aria-expanded="false" aria-label="FFT cost note" data-info="Large FFT — a long analysis window. Good for tonal and sustained sources; smears transients.">⚠</span>{% endif %}
+        </span>
+      </label>
+      <label>
+        <span class="lbl">Overlap<span class="info-dot lever-info" tabindex="0" role="button" aria-label="About Overlap" aria-expanded="false" data-info="How far each analysis window overlaps the last — the hop is FFT divided by this. More overlap means more frames, which smooths the interpolation between the two spectra and costs proportionally more render time. Past 16x the returns are small and the cost is roughly double. Like FFT, some engines ignore it; the badge beside it says so.">i</span></span>
+        <select class="input" name="overlap" onchange="this.form.requestSubmit()">
+          {% for n in [2, 4, 8, 16, 32] %}
+            <option value="{{ n }}" {% if state.overlap == n %}selected{% endif %}>{{ n }}×</option>
+          {% endfor %}
+        </select>
+        <span class="lever-badge-slot">
+        {% if not state.engine_reads_overlap %}<span class="lever-badge" tabindex="0" role="button" aria-expanded="false" aria-label="Overlap does not apply to this engine" title="{{ state.active_engine }} does not read the global overlap — this setting has no effect on the current engine." data-info="{{ state.active_engine }} ignores the global overlap. Measured: output is bit-identical at 4× and 16×. The value is still stored and applies to engines that do read it.">—</span>
+        {% elif state.overlap > 16 %}<span class="lever-badge slow" title="Very high overlap — diminishing returns past 16×, ~2× the render time." tabindex="0" role="button" aria-expanded="false" aria-label="Overlap cost warning" data-info="Very high overlap — diminishing returns past 16x, and roughly twice the render time.">🐌</span>
+        {% elif state.overlap > 8 %}<span class="lever-badge warn" title="High overlap — more frames, slower render." tabindex="0" role="button" aria-expanded="false" aria-label="Overlap cost note" data-info="High overlap — more frames to compute, so a slower render.">⚠</span>{% endif %}
+        </span>
+      </label>
+      <label>
+        <span class="lbl">Length<span class="info-dot lever-info" tabindex="0" role="button" aria-label="About Length" aria-expanded="false" {# "shorter ones are not looped" was true until ping-pong shipped (2026-08-14)
+           and the render-length default gained a `longest` option that switches the
+           short sources to it automatically. Corrected 2026-08-15; the same stale
+           sentence was live in the user guide and is fixed there too. #}
+        data-info="How long the render is, in seconds. It follows the active sources until you type a value yourself, after which it stays put — Settings chooses whether it follows the shortest or the longest. Sources longer than this are cut to their first LENGTH seconds; nothing is time-stretched. Shorter ones simply run out, unless you turn on ping-pong for them, which reflects them back and forth to fill the render. Everything drawn on the morph curve is relative to this, so changing it re-times the whole shape rather than cropping it.">i</span></span>
+        <input class="num-input" name="length" value="{{ '%.1f' % state.length }}" onchange="this.form.requestSubmit()">
+        <span class="lever-badge-slot lever-unit">s</span>
+      </label>
+    </form>
+  </div>
+  {% endif %}
+  {# ONE output card, and this is the judgement call inside it.
+
+     The spec reduces _master_panel.html to a strip carrying RENDER FX, the
+     tail field and the Stage-2 META LINE — which, read literally, deletes the
+     Stage-2 WAVEFORM: the card would draw the morph render and describe the
+     effected one in numbers. Rather than lose the ability to SEE what the
+     chain did, the single card draws whichever output is current and names
+     it. One card, one waveform, one Play, one Save, all following the same
+     answer to "what am I listening to".
+
+     ⚠ The waveform is the WET render; the dry/wet slider below auditions
+     against it without redrawing (redrawing would mean a server round-trip
+     per drag). The meta line names the stage, and the save button carries the
+     wet percentage, so nothing claims the picture is the mix. #}
+  <div class="output">
+    {# The stage switch. ALWAYS rendered once the card is showing a real
+       output, so turning it on cannot move the waveform beneath it; the FX
+       side is DISABLED rather than hidden until a Stage-2 render exists,
+       which is the same treatment Dry▸Wet gets three rows down. Real submits,
+       not client state, so a reload keeps the choice. #}
+    {% if not output_only|default(false) %}
+    <form class="stage-view-form" method="post" hx-push-url="false"
+          action="{{ url_for('set_output_view') }}">
+      <div class="seg stage-view" role="group" aria-label="Which output to show">
+        <button type="submit" name="view" value="stage1"
+                class="opt {% if not _has_fx %}is-active{% endif %}"
+                aria-pressed="{{ 'true' if not _has_fx else 'false' }}">MORPH</button>
+        <button type="submit" name="view" value="stage2"
+                class="opt {% if _has_fx %}is-active{% endif %}"
+                {% if not _fx_exists %}disabled title="No effects render yet"{% endif %}
+                aria-pressed="{{ 'true' if _has_fx else 'false' }}">FX</button>
+      </div>
+    </form>
+    {% endif %}
+    <div class="output-wave" data-wave="{{ 'stage2' if _has_fx else 'stage1' }}">
+      {# TRUE amplitude (normalize=False) — >100% flags .clipping, like source cards #}
+      {% set _ns = namespace(clip=false) %}
+      {% set _obars = [] %}
+      {% for v in _out.output_waveform %}
+        {%- set _hraw = v * 100 -%}
+        {%- if _hraw > 100 -%}{%- set _ns.clip = true -%}{%- endif -%}
+        {%- set _ignored = _obars.append([_hraw, 100]|min) -%}
+      {% endfor %}
+      <div class="bars{% if _ns.clip %} clipping{% endif %}">
+        {% for _h in _obars %}<i style="height: {{ _h|round(1) }}%"></i>{% endfor %}
+      </div>
+    </div>
+    <div class="output-head">
+      <span>{{ 'Stage 2' if _has_fx else 'Stage 1' }} · {{ '%.1f' % _out.length }} s · {{ (state.sample_rate / 1000)|round(1) }} k · 32-bit</span>
+      <div class="right">
+        <span>peak <b>{{ '%.1f' % _out.peak }} dB</b></span>
+        <span>RMS <b>{{ '%.1f' % _out.rms }} dB</b></span>
+        {% if stage1.clipped and stage1.clipped > 0 %}
+          <span class="text-danger">clipped <b>{{ stage1.clipped }}</b></span>
+        {% endif %}
+        {% if _out.limited and _out.limited > 0 %}
+          <span class="text-warn" title="Soft limiter shaped peaks above 0.95 — see warnings for the amount">limited <b>{{ _out.limited }}</b></span>
+        {% endif %}
+        {% if stage1.dc and (stage1.dc|abs > 0.005) %}
+          <span class="text-warn">DC <b>{{ '%+.3f' % stage1.dc }}</b></span>
+        {% endif %}
+      </div>
+    </div>
+    {# The audition crossfade sits under the waveform and the meta line
+       that describes it, not with the render controls: it is a listening
+       control and it lives with the thing you listen to. Disabled rather
+       than hidden when there is no Stage-2 render — a control that appears
+       after a render is a layout move, and .slider[data-disabled] is
+       already styled.
+
+       ⚠ Owner 2026-08-02 — the meta line had been pushed BELOW the whole
+       Stage-2 strip, where it read as orphaned text sitting on top of
+       everything. It describes the waveform, so it sits with the waveform. #}
+    {% if not output_only|default(false) %}
+    {# Amp moved here from the action rail's Mix
+       card, which is deleted: "amplitude - an output gain is the correct
+       option here". It sits with Dry▸Wet because both are output-level, and
+       it sits ABOVE it because the two are NOT the same kind of control and
+       the note says so. Dry▸Wet auditions the cached render; Amp scales the
+       morph before the chain, so it costs a re-render. Stating that on the
+       control is the whole reason they can share a space — an unlabelled
+       pair here is exactly the collision this avoids. #}
+    {{ slider('engine_amp', engine.amp, 'Amp', min=0, max=2) }}
+    <div class="output-wet-note">Pre-render trim · re-render to hear</div>
+    {% set _wet_ready = stage2 is defined and stage2.ready %}
+    {{ slider('output_wet', state.output_wet, 'Dry▸Wet', min=0, max=1,
+              disabled=not _wet_ready) }}
+    <div class="output-wet-note">Audition · no re-render · bakes on export</div>
+    {% include '_master_panel.html' %}
+    {% endif %}
+    {# The inline warning prose here was retired in favour
+       of a ⚠ dot in the panel head; the owner retired the dot in turn
+       (2026-08-03) — see the note at the head. Nothing renders warnings on
+       this card now; the generation log carries the per-render count. #}
+    {# Send this morph output back into a source slot. Studio-only:
+       output_only (the wizard's step 4) suppresses it — send-to-slot is a
+       studio workflow concept (owner QA 2026-07-15: "remove send to from
+       this page in the wizard"). #}
+    {% if _out.ready and not output_only|default(false) %}
+      <div class="output-actions">
+        {# Send what is on screen. 'fx' offers the FX-src target as well as
+           A-D; 'morph' is restricted to A-D (test_send_output pins that). #}
+        {% set send_which = 'fx' if _has_fx else 'morph' %}
+        {% include '_send_output_control.html' %}
+      </div>
+    {% endif %}
+  </div>
+</div>

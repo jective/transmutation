@@ -1,0 +1,74 @@
+{# Settings-only, per-tab completed-render history.
+
+   This is now the FULL-TEXT surface for the
+   render warning channel, and it holds refused/failed attempts as well as
+   completed ones. Two things made that the right home:
+
+     · the list is `position: absolute` while open (app.css, ".render-history
+       [open] > .render-history-list"), bounded at 420px and scrolling
+       internally — so rows can grow without moving anything on the page,
+       open or closed. That is the whole 2026-08-02 "warnings must not move
+       sections of the UI" constraint, satisfied by construction;
+     · `N warn` here was already the ONLY place render warnings appeared
+       anywhere in the app. It was a count with no way to read the text.
+
+   The card's status lines carry the short form. Nothing here restates their
+   wording: both read `render_outcome_headline` in ui_state.
+─────────────────────────────────────────────────────────── #}
+<details class="render-history" id="render-history">
+  <summary class="render-history-head">
+    <span>Generation log</span>
+    {# Inside the <summary>, so it cannot be a <button> — nested interactive
+       content in a summary is invalid and swallows the toggle. The delegated
+       [data-info] handler stops propagation, so opening the dot does not also
+       fold the log. #}
+    <span class="info-dot" tabindex="0" role="button" aria-expanded="false"
+          aria-label="About the generation log"
+          data-info="Every render this tab has completed, refused or failed, newest first — the settings it used and what it measured. It is also the only place the full text of a render's warnings can be read; elsewhere you get the count. Worth opening when a render did something you did not expect, or refused and you want the reason in full. It holds the last 20 and is per-tab, not saved with a preset.">i</span>
+    <span class="render-history-count">{{ render_history|length }} / 20</span>
+  </summary>
+  <div class="render-history-list" role="list" aria-label="Completed render generations">
+  {% for item in render_history|reverse %}
+    {% set _failed = item.outcome is defined and item.outcome != 'ok' %}
+    <div class="render-history-row{% if _failed %} is-failed{% endif %}" role="listitem">
+      <div class="render-history-main">
+        <span class="render-history-id">#{{ '%03d' % item.id }}</span>
+        {% if _failed %}
+          <span class="render-history-kind">⚠ {{ item.outcome|upper }}</span>
+        {% endif %}
+        <span class="render-history-fingerprint">{{ item.fingerprint }}</span>
+      </div>
+      <div class="render-history-meta">
+        {% if _failed %}
+          <span>stage {{ item.stage }}</span>
+          {% if item.repeats and item.repeats > 1 %}
+            {# Consecutive identical refusals coalesce into one row rather than
+               evicting real renders from the 20-row cap — see
+               record_render_failure. The count says it happened repeatedly. #}
+            <span>×{{ item.repeats }}</span>
+          {% endif %}
+        {% else %}
+          <span>{{ '%.2f' % item.duration }}s output</span>
+          <span>peak {{ '%.1f' % item.peak }} dB</span>
+          <span>RMS {{ '%.1f' % item.rms }} dB</span>
+          <span>{{ item.warnings }} warn</span>
+          {# RESTORE renders only for rows that HAVE settings to restore. A
+             refused attempt never produced any, and restore_render_history
+             refuses such an ordinal anyway — this stops the app offering a
+             button that is guaranteed to do nothing. #}
+          <form method="post" hx-push-url="false"
+                action="{{ url_for('restore_render_history', ordinal=item.id) }}">
+            <button class="chip ghost sm" type="submit"
+                    title="Restore this generation's settings only; current audio is unchanged">RESTORE SETTINGS</button>
+          </form>
+        {% endif %}
+      </div>
+      {% for text in item.warning_texts|default([]) %}
+        <div class="render-history-warning">⚠ {{ text }}</div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="render-history-empty">Completed morph renders appear here. Audio is not duplicated.</div>
+  {% endfor %}
+  </div>
+</details>

@@ -1,0 +1,140 @@
+{# ──────────────────────────────────────────────────────────
+   _render_slots.html · the two render comparison slots.
+
+   The generation log restores a past
+   render's SETTINGS and holds no audio at all, so there was no way to hear the
+   old render against the new one. These two slots hold the audio.
+
+   WHAT CAN BE HELD (decision, 2026-09-07): the CURRENT render only. A log row
+   cannot be held, because its audio was never kept — retaining audio for the
+   last N rows would multiply per-tab memory by N across refused and aborted
+   attempts too, and would need eviction rules on top of the 20-row cap. The
+   panel says so on the button's title and in the info-dot rather than offering
+   a control that would work on some rows and not others.
+
+   LAYOUT STABILITY. Every row renders the SAME elements whether
+   its slot is filled or empty — the measurement cells fall back to an em-dash
+   and CLEAR toggles `.is-unavailable` (visibility: hidden), never
+   `display: none`, so nothing in the column moves when a slot fills. There is
+   exactly one `margin-left: auto` per flex row.
+
+   Required context: state (state.render_slots), and url_for.
+─────────────────────────────────────────────────────────── #}
+{% set _slots = state.render_slots %}
+{% set _sd_ok = state.sounddevice_available %}
+{% set _blind_hidden = _slots.blind and not _slots.revealed %}
+{# The panel is CLOSED to its heading unless
+   opened. Measured on the fixed stage: the workflow column was 157px over
+   budget with this panel in the flow, and the overflow came out of the render
+   controls above it. Open, the body floats over the card (the generation
+   log's pattern) and takes no room in the column.
+   The checkbox is the open/closed state. `hx-preserve` keeps the SAME element
+   across the boosted body swap every HOLD / CLEAR / audition click causes, so
+   the panel stays open while it is being used; a <details> would snap shut on
+   each click. It has no `name`, so it is never submitted. It must stay the
+   element directly before the <section>: the CSS reads it with `+`. #}
+<input type="checkbox" class="render-slots-toggle" id="render-slots-open"
+       hx-preserve="true" aria-labelledby="render-slots-title">
+<section class="render-slots" id="render-slots" aria-label="Render comparison slots">
+  <div class="render-slots-head">
+    <label for="render-slots-open" id="render-slots-title">Comparison slots</label>
+    <span class="info-dot" tabindex="0" role="button" aria-expanded="false"
+          aria-label="About the comparison slots"
+          data-info="Two slots that hold a rendered result so you can hear it against a later one. HOLD puts the render the output card is showing into that slot; re-rendering never touches it. The generation log restores settings only and keeps no audio, which is why you hold the current render rather than a log row. Switching resumes the other slot at the same position, with a short fade in. With both slots full the louder one is turned down to match for listening only — nothing that renders, saves or exports changes. Per tab; not saved with a preset.">i</span>
+    <span class="render-slots-count">{{ _slots.slots|selectattr('filled')|list|length }} of 2 held</span>
+  </div>
+
+  <div class="render-slots-body">
+  {% for slot in _slots.slots %}
+  <div class="render-slot-row{% if not slot.filled %} is-empty{% endif %}{% if _slots.audition == slot.key %} is-auditioned{% endif %}"
+       data-slot="{{ slot.key }}">
+    <div class="render-slot-main">
+      <span class="render-slot-letter">{{ slot.display }}</span>
+      <span class="render-slot-fingerprint">
+        {%- if not slot.filled -%}Nothing held
+        {%- elif _blind_hidden -%}Held · description hidden while blind
+        {%- else -%}{{ slot.label }}{%- endif -%}
+      </span>
+      {# ⚠ The two buttons live on the MAIN line, not with the measurements.
+         In the 320px workflow column a single flex row cannot hold three
+         measurement cells, the gain and two chips: it wrapped, and the row
+         grew 37.7px → 53.5px the moment a slot filled (measured in the browser
+         2026-09-07). The fingerprint is the only elastic cell on this line and
+         it ellipsizes, so the line can never wrap. #}
+      <form class="render-slot-actions" method="post" hx-push-url="false"
+            action="{{ url_for('hold_render_slot', which=slot.key) }}">
+        <button class="chip ghost sm" type="submit"
+                title="Hold the render the output card is showing in slot {{ slot.key|upper }}. The generation log keeps no audio, so only the current render can be held.">HOLD</button>
+      </form>
+      {# visibility, not display: removing this button when the slot is empty
+         would re-lay-out the whole row. #}
+      <form class="render-slot-clear{% if not slot.filled %} is-unavailable{% endif %}"
+            method="post" hx-push-url="false"
+            action="{{ url_for('clear_render_slot', which=slot.key) }}">
+        <button class="chip ghost sm" type="submit"
+                {% if not slot.filled %}tabindex="-1" aria-hidden="true"{% endif %}
+                title="Empty slot {{ slot.key|upper }}">CLEAR</button>
+      </form>
+    </div>
+    <div class="render-slot-meta">
+      <span class="render-slot-facts">
+        {%- if slot.filled and not _blind_hidden -%}
+          <span>{{ '%.2f' % slot.duration }} s</span>
+          <span>peak {{ '%.1f' % slot.peak }} dB</span>
+          <span>level {{ '%.1f' % slot.rms }} dB</span>
+        {%- else -%}
+          <span>—</span><span>—</span><span>—</span>
+        {%- endif -%}
+      </span>
+      {# The applied audition gain, stated on the row it is applied to. +0.0 dB
+         on both rows until two slots are held and one of them is louder. #}
+      <span class="render-slot-gain{% if slot.gain_db %} is-applied{% endif %}"
+            title="Audition gain — playback only. Render, save and export levels are untouched.">{{ '%+.1f' % slot.gain_db }} dB</span>
+    </div>
+  </div>
+  {% endfor %}
+
+  <div class="render-slots-audition">
+    <form class="render-slots-switch" method="post" hx-push-url="false"
+          action="{{ url_for('set_slot_audition') }}">
+      <div class="seg" role="group" aria-label="Which slot to audition">
+        {% for slot in _slots.slots %}
+        <button type="submit" name="slot" value="{{ slot.key }}"
+                class="opt {% if _slots.audition == slot.key %}is-active{% endif %}"
+                aria-pressed="{{ 'true' if _slots.audition == slot.key else 'false' }}"
+                {% if not slot.filled %}disabled title="Slot {{ slot.display }} is empty"
+                {% else %}title="Audition slot {{ slot.display }} — switching resumes the other slot at the same position"{% endif %}>{{ slot.display }}</button>
+        {% endfor %}
+      </div>
+    </form>
+    <button type="button" data-transport="slot" class="chip"
+            title="{% if not _sd_ok %}sounddevice not installed · playback disabled{% else %}Play the selected slot through the output device{% endif %}"
+            {% if not _sd_ok or not _slots.slots|selectattr('filled')|list|length %}disabled{% endif %}
+            onclick="fetch('{{ url_for('transport') }}', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded','HX-Request':'true'}, body:'action=slot'})"><span class="text-cyan">▶</span> Audition</button>
+    <button type="button" data-transport="stop" class="chip"
+            title="{% if not _sd_ok %}sounddevice not installed · playback disabled{% else %}Stop playback{% endif %}"
+            {% if not _sd_ok %}disabled{% endif %}
+            onclick="fetch('{{ url_for('transport') }}', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded','HX-Request':'true'}, body:'action=stop'})">■ Stop</button>
+  </div>
+
+  <form class="render-slots-blind" method="post" hx-push-url="false"
+        action="{{ url_for('set_slot_blind') }}">
+    <span class="render-slots-blind-label">Blind comparison</span>
+    <div class="seg" role="group" aria-label="Blind comparison">
+      <button type="submit" name="mode" value="off"
+              class="opt {% if not _slots.blind %}is-active{% endif %}"
+              aria-pressed="{{ 'true' if not _slots.blind else 'false' }}"
+              title="Show which slot is which">Off</button>
+      <button type="submit" name="mode" value="on"
+              class="opt {% if _slots.blind %}is-active{% endif %}"
+              aria-pressed="{{ 'true' if _slots.blind else 'false' }}"
+              title="Relabel the two slots X and Y in a random order">On</button>
+    </div>
+    {# Always rendered so turning blind mode on cannot move the row. #}
+    <button type="submit" name="mode" value="reveal"
+            class="chip ghost sm render-slots-reveal{% if not _blind_hidden %} is-unavailable{% endif %}"
+            {% if not _blind_hidden %}tabindex="-1" aria-hidden="true"{% endif %}
+            title="Reveal which blind label is which slot">REVEAL</button>
+  </form>
+  </div>
+</section>

@@ -1,0 +1,77 @@
+{# ──────────────────────────────────────────────────────────
+   _batch_progress.html · The queue panel fragment
+   returned to the 2 s HTMX poll. Context: bp = batch_runner.progress().
+
+   This fragment rendered bp.errors and had NO
+   branch for warnings, and the progress record carried no warning count to
+   render. In the recorded end-to-end run all four manifest rows came back
+   `warned` and the screen said "done - 4 / 4 rendered" with nothing else. Both
+   halves are fixed: batch_runner carries `warned` and a bounded sample of
+   distinct texts, and the done branch below reports them.
+
+   ⚠ The ABORT button used to live in _wizard_step_batch_4.html, where it
+   was present and enabled on a fresh view with nothing running - clicking it
+   was a silent 204 no-op. It moved HERE so it can be gated on bp.running,
+   which is the only place that fact is known.
+─────────────────────────────────────────────────────────── #}
+{% if bp.total %}
+<div class="queue-row">
+  {% if bp.running and bp.abort_requested %}
+    <span class="dot now">■</span>
+    <span>stopping after current job…</span>
+    <span class="wiz-hint-text">{{ bp.done }} rendered · {{ bp.processed }} / {{ bp.total }} attempted</span>
+  {% elif bp.running %}
+    <span class="dot now">●</span>
+    <span>rendering {{ bp.processed + 1 }} / {{ bp.total }}</span>
+    <span class="wiz-hint-text">{{ bp.current }}</span>
+  {% elif bp.aborted %}
+    <span class="dot">■</span>
+    <span>stopped — {{ bp.done }} / {{ bp.total }} rendered{%
+      if bp.warned %} · {{ bp.warned }} with warnings{% endif %}</span>
+  {% elif bp.error %}
+    <span class="dot">⚠</span>
+    <span>stopped at {{ bp.processed }} / {{ bp.total }} — {{ bp.error }}</span>
+  {% else %}
+    <span class="dot done">●</span>
+    <span>done — {{ bp.done }} / {{ bp.total }} rendered{%
+      if bp.warned %} · {{ bp.warned }} with warnings{% endif %}{%
+      if bp.errors %} · {{ bp.errors|length }} failed{% endif %}</span>
+  {% endif %}
+</div>
+{% for failure in bp.errors %}
+<div class="queue-row"><span class="dot">⚠</span>
+  <span>job {{ failure.index }} · {{ failure.job }}</span>
+  <span class="wiz-hint-text">{{ failure.error }}</span></div>
+{% endfor %}
+{% for warning in bp.warnings %}
+<div class="queue-row"><span class="dot">⚠</span>
+  <span>{{ warning.job }}</span>
+  <span class="wiz-hint-text">{{ warning.text }}</span></div>
+{% endfor %}
+{% if bp.out_dir %}
+<div class="queue-row"><span class="dot">▸</span>
+  <span class="wiz-hint-text">{{ bp.out_dir }}/ · manifest.csv{%
+    if bp.warned %} — every warning in full{% endif %}</span></div>
+{% if not bp.running %}
+<div class="wiz-inline-action">
+  <a class="btn sm" href="{{ url_for('batch_bundle') }}" hx-boost="false" download>↓ download bundle</a>
+  {# This said "⇱ open in the studio" while sitting directly under the
+     batch output path, which invites the reading that it opens the RESULTS. It
+     only navigates to /morph. The rail's copy of the same link already had
+     honest title text; the label now matches what it does. #}
+  <a class="wiz-exit" href="{{ url_for('morph') }}" hx-boost="false"
+     title="Leave the wizard; the batch folder remains at the path above">⇱ back to the studio</a>
+</div>
+{% endif %}
+{% endif %}
+{% if bp.running %}
+<div class="wiz-inline-action">
+  <form method="post" hx-push-url="false" action="{{ url_for('batch_abort') }}" class="contents-form">
+    <button class="btn sm">■ ABORT</button>
+  </form>
+</div>
+{% endif %}
+{% else %}
+<div class="queue-row"><span class="dot">○</span>
+  <span class="wiz-hint-text">no batch started yet</span></div>
+{% endif %}

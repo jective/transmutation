@@ -1,0 +1,142 @@
+{# ──────────────────────────────────────────────────────────
+   _fx_chain.html · THE CHAIN IS THE ACCORDION.
+
+   The row IS the header: clicking one opens that effect's params inline
+   beneath its own row, one open at a time. There is no editor column and
+   no pane stack — `_fx_pane.html` is deleted and only the OPEN pane is
+   rendered, under its own row.
+
+   .chain-item[data-fx] pairing, DnD reorder and the /fx/* posts all bind
+   by delegation in app_v2.js — they work on any page.
+
+   ⚠ The open row keeps the class `is-active`, NOT the spec's `is-open`.
+   `.chain-item.is-active` carries fourteen CSS rules (the cyan border and
+   the seven per-identity ::before caps) and app_v2.js toggles it
+   optimistically on click; `fx.active` already means "the open one", so
+   the rename buys nothing and would strand all of it.
+
+   The chain CLIPS at the panel border — it does not scroll. The
+   matrix reserve in column 3 is the app's one scrollbar.
+   Required context: fx.{chain, active}
+─────────────────────────────────────────────────────────── #}
+{# with context — panel_head reads `coach` for the step pucks #}
+{% from '_macros.html' import panel_head, fx_info with context %}
+<div class="panel panel-fill fx-chain-panel" data-foldable="fx-chain">
+  {{ panel_head('07', 'Effect Chain', 'drag to reorder', fold=true, step='effects',
+     info='Effects run in the order shown, top to bottom, each feeding the next — so a compressor above a saturator hears the dry signal and one below it hears the driven one. The chain is a second pass on top of the morph, which is why changing an effect does not re-render the morph, and why it can be pointed at a raw source or the previous render instead. Drag a row to reorder it and click a row to open its controls; each row carries its own dot describing that effect.',
+     info_href=url_for('guide') ~ '#6-effects') }}
+  <div class="chain">
+    {% for item in fx.chain %}
+    {% if not item.hidden %}
+    {% set slot_id = item.slot_id or item.id %}
+    {# Row wrapper is a div, not <a> — the bypass <button> can't be nested
+       inside an anchor (invalid HTML; the browser follows the link
+       instead of POSTing). Navigation is a sibling anchor inside the row. #}
+    <div class="chain-item {% if slot_id == fx.active %}is-active{% endif %} identity-{{ item.identity }}
+                {% if item.bypassed %}is-bypassed{% endif %}"
+         data-fx="{{ slot_id }}"
+         draggable="true">
+      {# Clicking a row swaps the pane in place inside
+         #fx-inline (no navigation). href is the no-JS fallback; htmx
+         prioritises hx-get over the boosted href. hx-target pinned
+         (the boosted <body> would otherwise inherit hx-target=body). #}
+      <a class="chain-row-link" href="{{ url_for('effects', active=slot_id) }}"
+         hx-get="{{ url_for('fx_card', active=slot_id) }}"
+         hx-target="#fx-inline" hx-swap="outerHTML">
+        <span class="handle">⋮⋮</span>
+        <span class="led {% if not item.bypassed %}on identity-{{ item.identity }}{% endif %}"></span>
+        <span class="name">{{ item.name }}</span>
+        <span class="summary">{{ item.summary }}</span>
+      </a>
+      {# The pane's info-dot moves up here. It described the effect,
+         and the effect's identity now lives on this row. Prose comes from
+         the fx_info macro (the fx item dict carries no `info` field). #}
+      <span class="info-dot" tabindex="0" role="button"
+            aria-label="About {{ item.name }}" data-info="{{ fx_info(item) }}">i</span>
+      <form class="contents-form chain-controls" method="post" hx-push-url="false" action="{{ url_for('reorder_fx', id=slot_id) }}">
+        <button class="chip ghost sm" name="direction" value="up"
+                title="move up" aria-label="Move {{ item.name }} up">▲</button>
+        <button class="chip ghost sm" name="direction" value="down"
+                title="move down" aria-label="Move {{ item.name }} down">▼</button>
+      </form>
+      <form class="contents-form chain-controls" method="post" hx-push-url="false" action="{{ url_for('toggle_fx', id=slot_id) }}">
+        <button class="chip ghost sm" title="bypass" aria-label="Toggle {{ item.name }} bypass">⏻</button>
+      </form>
+      <form class="contents-form chain-controls" method="post" hx-push-url="false" action="{{ url_for('remove_fx', id=slot_id) }}">
+        <button class="chip ghost sm" title="remove from chain" aria-label="Remove {{ item.name }} from chain">✕</button>
+      </form>
+      <span class="chain-chev" aria-hidden="true">⌄</span>
+    </div>
+    {% if slot_id == fx.active %}
+    {# ⚠ Owner QA 2026-08-09: "the freq follow section 'refreshes' when i touch
+       params in the effects section, the source cards also do some kind of
+       refresh (noticed on the pulsing animation prompting source card, seems
+       to reset cycle. some kind of page refresh trigger."
+
+       It was a page refresh. The pane's forms carry no hx-* of their own, so
+       they are plain boosted POSTs: `set_fx_params` returns a redirect and
+       hx-boost swaps <body>. Every knob tweak therefore re-rendered the WHOLE
+       page — source cards, Freq Follow, everything — and a replaced element
+       restarts its CSS animations from frame zero. Nothing was wrong with the
+       state; the DOM was being rebuilt underneath it.
+
+       Scoped here rather than on the six pane templates: one declaration
+       instead of six copies that would have to be kept identical, and the
+       blast radius is exactly "forms inside an OPEN pane", which is what was
+       reported. htmx inherits these down to the form.
+
+       hx-select is what makes it work against the EXISTING redirect — htmx
+       follows it, gets the full page, and lifts just this column out. No
+       route change.
+
+       ⚠ hx-select-oob is NOT optional. `set_fx_params` calls
+       `_invalidate_stage2`, so a param tweak after an FX render genuinely
+       changes the output card (Stage 2 → Stage 1, the WAV label, the dry/wet
+       slider). Narrowing the swap without carrying that update would trade a
+       cosmetic bug for a card showing audio that no longer exists. On
+       /effects there is no #morph-output-panel and the redirect goes to the
+       referrer, so the selector finds nothing and is skipped — it
+       self-adjusts per page rather than needing a condition. #}
+    <div class="chain-pane" data-fx="{{ slot_id }}"
+         hx-target="#fx-inline" hx-swap="outerHTML"
+         hx-select="#fx-inline" hx-select-oob="#morph-output-panel">
+      {% include '_fx_pane_' ~ item.code|lower ~ '.html' %}
+    </div>
+    {% endif %}
+    {% endif %}
+    {% endfor %}
+    {# Owner 2026-07-26 — "+ RESTORE EFFECT" removed. Legacy from
+       when the chain was a fixed 3 slots; Typed add replaced it.
+       Since ad04621 made every slot start hidden it was ALWAYS visible,
+       and it restored a slot BYPASSED while the typed buttons below add a
+       LIVE one — two buttons, same apparent job, different outcome. The
+       /fx/add route is kept for back-compat with presets and old callers.
+
+       The six typed buttons cost 64px permanently, on a list whose
+       slot count is now bounded by area. A native <details> costs 28
+       closed and buys a whole extra slot. No JS. #}
+    <details class="chain-add-menu">
+      <summary>ADD EFFECT</summary>
+      <div class="chain-add-row">
+        <form class="contents-form" method="post" hx-push-url="false" action="{{ url_for('add_fx_typed', effect_type='compressor') }}">
+          <button class="chain-add">+ COMPRESSOR</button>
+        </form>
+        <form class="contents-form" method="post" hx-push-url="false" action="{{ url_for('add_fx_typed', effect_type='filter') }}">
+          <button class="chain-add">+ FILTER</button>
+        </form>
+        <form class="contents-form" method="post" hx-push-url="false" action="{{ url_for('add_fx_typed', effect_type='saturation') }}">
+          <button class="chain-add">+ SATURATION</button>
+        </form>
+        <form class="contents-form" method="post" hx-push-url="false" action="{{ url_for('add_fx_typed', effect_type='reverb') }}">
+          <button class="chain-add">+ REVERB</button>
+        </form>
+        <form class="contents-form" method="post" hx-push-url="false" action="{{ url_for('add_fx_typed', effect_type='tapedelay') }}">
+          <button class="chain-add">+ TAPE DELAY</button>
+        </form>
+        <form class="contents-form" method="post" hx-push-url="false" action="{{ url_for('add_fx_typed', effect_type='subharmonic') }}">
+          <button class="chain-add">+ SUBHARMONIC</button>
+        </form>
+      </div>
+    </details>
+  </div>
+</div>

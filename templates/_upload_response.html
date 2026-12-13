@@ -1,0 +1,33 @@
+{# ──────────────────────────────────────────────────────────
+   _upload_response.html · multi-fragment OOB payload for upload
+   Returned by source_action() when the request carried a file upload.
+   Client uses hx-select-oob to peel out specific IDs; this template
+   includes exactly those IDs and nothing else, so the response is
+   ~5 % the size of a full /morph re-render.
+
+   Required context (same as /morph): state, engine, stage1, fx,
+     device, active_tab='morph', source — the just-uploaded source dict
+     used so its card renders in the correct order.
+
+   IDs emitted (must match the hx-select-oob list in _source_card.html):
+     #source-card-A · #source-card-B · #source-card-C · #source-card-D
+     #action-rail
+     #morph-output-panel
+     #source-tools
+
+   Owner QA 2026-07-27 — #source-tools was missing here. Its MATCH RMS /
+   MATCH PEAK buttons are gated on "two active sources" (ANALYZE
+   additionally on 2-way), and an upload is precisely what satisfies
+   that gate. Because
+   the bar was never in this payload it kept its stale `disabled` markup
+   until some OTHER control forced a full-page repaint — setting the render
+   length was the one the owner happened to notice. Same class of bug as
+   the Freq Follow enable select (morph.html): correct server state, no
+   fragment carrying it back.
+─────────────────────────────────────────────────────────── #}
+{% for source in state.sources %}
+  {% include '_source_card.html' %}
+{% endfor %}
+{% include '_action_rail.html' %}
+{% include '_morph_output_panel.html' %}
+{% include '_source_tools.html' %}

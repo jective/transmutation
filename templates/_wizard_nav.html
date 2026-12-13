@@ -1,0 +1,49 @@
+{# ──────────────────────────────────────────────────────────
+   _wizard_nav.html · BACK / NEXT cursor posts.
+   Batch mode has 4 stages; single has 5.
+─────────────────────────────────────────────────────────── #}
+{% set _cursor = state.wizard.step %}
+{% set _max = 4 if state.wizard.mode == 'batch' else 5 %}
+{# 2026-07-15 — hx-target/hx-select swap ONLY #wiz-shell, not the whole <body>
+   (see wizard.html). Still boosted, so _resp() redirects and htmx follows the
+   302 to GET /wizard, then selects #wiz-shell out of it. #}
+<div class="wiz-nav">
+  <form method="post" hx-push-url="false" action="{{ url_for('wizard_step') }}"
+        hx-target="#wiz-shell" hx-select="#wiz-shell" hx-swap="outerHTML"
+        hx-sync="#wiz-shell:replace" class="contents-form">
+    <button type="submit" name="step" value="{{ _cursor - 1 }}"
+            class="btn secondary" {% if _cursor <= 1 %}disabled{% endif %}>‹ BACK</button>
+  </form>
+  <span class="wiz-nav-pos">step {{ _cursor }} of {{ _max }}</span>
+  {% if state.wizard.mode != 'batch' and _cursor >= _max %}
+  {# Last step of the single flow — the terminal action is SAVING the result,
+     so the studio's ⤓WAV control (same markup as the Morph Output / EFFECT
+     OUTPUT heads) takes the NEXT slot instead of a dead disabled button
+     (owner QA 2026-07-15). hx-boost="false": it's a file download. #}
+  {# No href while disabled (context-menu
+     "Open link" bypasses the JS guard); see _morph_output_panel.html. #}
+  <a class="btn secondary sm save-wav{% if not stage2.ready %} is-disabled-link{% endif %}"
+     {% if stage2.ready %}href="{{ url_for('save_stage_2') }}" hx-boost="false" download
+     {% else %}aria-disabled="true" tabindex="-1"{% endif %}
+     title="{% if stage2.ready %}Save WAV — write the finished file{% else %}render with effects first{% endif %}"><span class="save-wav-icon" aria-hidden="true">⤓</span>WAV</a>
+  {% else %}
+  <form method="post" hx-push-url="false" action="{{ url_for('wizard_step') }}"
+        hx-target="#wiz-shell" hx-select="#wiz-shell" hx-swap="outerHTML"
+        hx-sync="#wiz-shell:replace" class="contents-form">
+    {# Owner QA 2026-08-09: "clicking next if you havent selected anything
+       shouldnt be possible (i got to the effects stage of wizard and couldnt
+       do anything because stage 4 was incomplete - confusing for a beginner)".
+       NEXT was gated only on the cursor, so you could walk 1 → 5 with nothing
+       loaded and land on a step whose only button is disabled. `can_advance`
+       is computed once in ui_state.wizard_gate and is the SAME question the
+       step bodies ask about themselves, so the nav and the step cannot
+       disagree about whether a step is finished. The reason rides the title,
+       because a disabled button that will not say why is the same dead end
+       one screen earlier. #}
+    <button type="submit" name="step" value="{{ _cursor + 1 }}"
+            class="btn primary"
+            {% if _cursor >= _max or not state.wizard.can_advance %}disabled{% endif %}
+            title="{% if state.wizard.advance_hint %}{{ state.wizard.advance_hint }}{% else %}continue to the next step{% endif %}">NEXT ›</button>
+  </form>
+  {% endif %}
+</div>

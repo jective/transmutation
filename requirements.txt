@@ -1,0 +1,77 @@
+# TRANSMUTATION — Python dependencies
+#
+# Install:  pip install -r requirements.txt
+#
+# Audio dependencies for the desktop packages
+#   rubberband  — staged under vendor/rubberband/mac on macOS and
+#                 vendor/rubberband on Windows. A source checkout without
+#                 a staged helper can use rubberband on PATH.
+#   PortAudio   — included in the macOS and Windows sounddevice wheels.
+#   libsndfile  — included in the macOS and Windows soundfile wheels.
+# For other wheel variants, check that these two libraries are available.
+#
+# Lower bounds (>=) so pip picks fresher patch releases when available, but
+# won't drop below a known-working baseline. numpy is capped below 3.0
+# because the librosa/scipy ABI is validated on numpy 2.x; a future numpy 3
+# would need re-testing.
+
+# ── Web server ────────────────────────────────────────────────────────────────
+flask>=3.0,<4
+
+# ── Desktop window ────────────────────────────────────────────────────────────
+# pywebview renders the UI in a NATIVE window instead of a browser tab. On
+# Windows it drives WebView2 (Edge Chromium's engine), which is preinstalled on
+# Windows 11 and delivered to Windows 10 with Edge — so in practice there is
+# nothing for a user to install.
+#
+# OPTIONAL AT RUNTIME. transmutation.py degrades in order: native window ->
+# Edge `--app=` chromeless window -> ordinary browser tab. Missing pywebview or
+# a missing WebView2 runtime costs you the native window, not the app.
+#
+# PINNED to the version the save links were checked with (2026-12-07, macOS,
+# real window: Save WAV wrote a file; preset Export, the wizard's Save and the
+# batch bundle each opened the save dialog). Saving depends on this version's
+# `settings['ALLOW_DOWNLOADS']` and on how its macOS backend treats links with
+# a `download` attribute, so move the pin only with a fresh save check on
+# both platforms. Not yet checked on Windows.
+pywebview==6.2.1
+
+# ── Numerical core ────────────────────────────────────────────────────────────
+numpy>=1.26,<3
+scipy>=1.11
+
+# ── Audio I/O ─────────────────────────────────────────────────────────────────
+soundfile>=0.12             # WAV/FLAC/OGG read/write (libsndfile bindings)
+sounddevice>=0.4            # Device Out playback (PortAudio bindings)
+
+# ── Pitch shift ───────────────────────────────────────────────────────────────
+pyrubberband>=0.4           # Wraps the rubberband CLI binary (system dep)
+
+# ── Loudness normalisation ────────────────────────────────────────────────────
+pyloudnorm>=0.2             # ITU-R BS.1770 LUFS meter
+
+# ── Spectral / ML algorithms ──────────────────────────────────────────────────
+# PIN LIFTED 2026-08-13, from `>=0.10,<0.11`. The old pin cited a cold-start
+# hang on librosa.stft under Python 3.14 / numpy 1.26 / scipy 1.17 on Windows.
+# Re-measured on the actual Windows build box (py3.14 / numpy 2.5.2 / scipy
+# 1.18): the hang DOES NOT REPRODUCE — 0.11.0 cold-process is 1.00s against
+# 0.10.2's 0.99/0.97/0.98s. The ~8s people were seeing is numba populating its
+# on-disk JIT cache on the very first run after install, identical on BOTH
+# versions and gone thereafter.
+#
+# 0.10.x also cannot survive current scipy: librosa 0.10.2's `icqt` calls
+# `fft_basis.H`, which scipy removed from sparse matrices — absent as far back
+# as 1.17.1. Staying on 0.10 would mean capping scipy to <=1.16 on a Python
+# where those wheels are increasingly scarce. Raising librosa is the cheaper
+# direction and the one the Mac has been running all along.
+#
+# Capped below 1.0 (which exists on PyPI) as untested.
+#
+# ⚠ NUMBA PARALLEL KERNELS — the lifting condition, discharged. engine/config.py
+# DELETED its NUMBA_NUM_THREADS setting on 2026-08-06 after proving no installed
+# package launches one. librosa 0.11.0 was swept the same way (36 files: no
+# parallel=True, no prange, no guvectorize target='parallel'), so nothing runs
+# at numba's default all-cores width. Re-run that sweep before any further bump.
+librosa>=0.11,<1.0          # Onsets, NMF, mel features. Pulls numba transitively.
+scikit-learn>=1.3           # PCA latent morph + librosa.decompose
+PyWavelets>=1.4             # Wavelet-domain morphing (imports as `pywt`)

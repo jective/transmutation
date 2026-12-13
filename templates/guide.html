@@ -1,0 +1,51 @@
+{# ──────────────────────────────────────────────────────────
+   guide.html · the user guide, browsable from inside the app.
+
+   Deliberately NOT `extends base.html`. base is the 1920x1080 scaled STAGE —
+   a fixed canvas with its own scroll suppression — and a document that needs
+   to scroll for 5,000 words is the one thing that canvas is built not to do.
+   This is a plain, normal-flow page that uses the same tokens, so it matches
+   the app without inheriting the studio's layout.
+
+   The content is rendered from docs/USER_GUIDE.md by engine/guide.py — the
+   SAME file tools/md2docx_guide.py generates the .docx from, so the page and
+   the document cannot drift.
+─────────────────────────────────────────────────────────── #}<!doctype html>
+<html lang="en" data-theme="{{ state.theme|default('dark') }}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>User Guide — TRANSMUTATION</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css') }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v={{ asset_v }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/guide.css') }}?v={{ asset_v }}">
+</head>
+<body class="guide-body">
+  <header class="guide-bar">
+    <a class="guide-back" href="{{ url_for('morph') }}">‹ Back to the studio</a>
+    <span class="guide-bar-title">User Guide</span>
+    <span class="guide-bar-ver">{{ app_v }}</span>
+  </header>
+
+  <div class="guide-layout">
+    {# The contents column is built from the rendered headings, not written
+       out again — a hand-kept list is a second copy that goes stale. #}
+    <nav class="guide-toc" aria-label="Contents">
+      <div class="guide-toc-head">Contents</div>
+      <ul>
+        {% for level, sid, text in toc %}
+          <li class="lvl-{{ level }}"><a href="#{{ sid }}">{{ text }}</a></li>
+        {% endfor %}
+      </ul>
+    </nav>
+
+    <main class="guide-doc">
+      {% if body %}
+        {{ body|safe }}
+      {% else %}
+        <p>The guide could not be read from <code>docs/USER_GUIDE.md</code>.</p>
+      {% endif %}
+    </main>
+  </div>
+</body>
+</html>

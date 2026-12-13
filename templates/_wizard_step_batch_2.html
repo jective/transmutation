@@ -1,0 +1,44 @@
+{# ──────────────────────────────────────────────────────────
+   _wizard_step_batch_2.html · Matches.
+   source_analysis pairs the set off (greedy max-confidence) and
+   recommends the engine per pair; the confidence bar + Δ readout
+   justify each match so you can trust or cull it.
+─────────────────────────────────────────────────────────── #}
+{% set _batch = state.wizard.batch|default({}) %}
+{% set _pairs = _batch.pairs|default([]) %}
+<div class="wiz-step-body">
+  <div class="wiz-hero">Pair them off.</div>
+  <p class="wiz-lead">The analyzer measures every combination and pairs the
+    most compatible sounds, picking a morph engine for each pair. Exclude any
+    pair you don't want rendered.</p>
+
+  <form method="post" hx-push-url="false" action="{{ url_for('batch_match') }}">
+    <button type="submit" class="btn primary"
+            {% if (_batch.files|default([]))|length < 2 %}disabled title="load files first (step 1)"{% endif %}>
+      {{ 'RE-MATCH' if _pairs else 'ANALYZE + MATCH' }}</button>
+  </form>
+
+  {% if _batch.error %}
+  <div class="rail-warning"><span class="icon">⚠</span><span>{{ _batch.error }}</span></div>
+  {% endif %}
+
+  {% if _pairs %}
+  <div class="batch-pair-list">
+    {% for p in _pairs %}
+    <div class="pair-row{% if p.excluded %} is-excluded{% endif %}">
+      <span class="batch-pair-names">{{ p.a_name }} <span class="pipe-sep">×</span> {{ p.b_name }}</span>
+      <span class="batch-conf" title="pair confidence — how compatible the analyzer thinks these two are">
+        <span class="batch-conf-track"><span class="batch-conf-fill" style="width: {{ (p.confidence * 100)|round }}%"></span></span>
+        {{ (p.confidence * 100)|round }}%
+      </span>
+      <span class="chip sm batch-algo" title="recommended engine{% if p.reasons %} — {{ p.reasons|join(' · ') }}{% endif %}">{{ p.algo }}</span>
+      <span class="wiz-hint-text">Δ {{ p.level_delta_db }} dB</span>
+      <form method="post" hx-push-url="false" action="{{ url_for('batch_pair_toggle', i=loop.index0) }}" class="contents-form">
+        <button type="submit" class="chip ghost sm"
+                title="{{ 'include this pair again' if p.excluded else 'exclude this pair from the batch' }}">{{ '↩' if p.excluded else '✕' }}</button>
+      </form>
+    </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+</div>

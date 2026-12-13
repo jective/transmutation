@@ -1,0 +1,72 @@
+{# ──────────────────────────────────────────────────────────
+   _formant_coverage.html · FORMANT's pre-render LSF coverage readout.
+
+   FORMANT's LPC→LSF conversion fails outright above a
+   material-dependent ORDER, and the only place that showed up was a warning
+   AFTER the render was paid for. This is the same number, measured by
+   `engine.algorithms.formant.lsf_coverage` — the engine's own conversion and
+   its own 0.25 dB acceptance gate, so the readout cannot disagree with the
+   warning — shown beside the control that causes it.
+
+   THREE states, ONE box. The box is a single grid item spanning the whole
+   `.alg-params` bay row, so it uses the reserve height a one-param engine
+   already leaves rather than growing the fixed-height panel (see
+   `#algorithms-panel-body { max-height }` in app.css):
+     · pending      — the shell. Fetches itself on `load`; that is why a page
+                      render never pays for the analysis.
+     · no `cov`     — neutral. No source loaded; same box, same rows.
+     · `cov`        — the answer, or `unavailable` if the engine raised.
+
+   Coverage is NOT a quality score. 100 % says the glide ran on every frame,
+   not that it sounds good; that distinction is in the info dot, not implied
+   by a bare percentage.
+─────────────────────────────────────────────────────────── #}
+{# ⚠ `hx-target="this"` is LOAD-BEARING, not boilerplate. base.html declares
+   `hx-target="body" hx-swap="outerHTML"` on <body>, and htmx INHERITS
+   hx-target, so a shell that only says hx-swap swaps this fragment in as the
+   entire page. (Observed in the browser 2026-09-07: the studio was replaced by
+   a bare COVERAGE row.) `#batch-progress`, the app's only other load-triggered
+   fetch, declares it for the same reason. aria-live because the row's content
+   arrives after the paint. #}
+<div class="fmt-coverage" id="fmt-coverage" aria-live="polite" aria-atomic="true"
+     {%- if oob %} hx-swap-oob="outerHTML"{% endif %}
+     {%- if pending %} hx-get="{{ url_for('formant_coverage') }}"
+     hx-target="this" hx-trigger="load" hx-swap="outerHTML"{% endif %}>
+  <span class="fmt-cov-lbl">COVERAGE</span>
+  <span class="fmt-cov-val">
+    {%- if pending -%}
+      {# The shell's own visible state. It is replaced by the answer as soon as
+         the GET lands, but it must still occupy the row: a box that appears
+         only once the answer arrives is the reflow this design avoids. #}
+      <span class="fmt-cov-chip is-idle" aria-label="Measuring coverage">measuring…</span>
+    {%- elif not cov -%}
+      <span class="fmt-cov-chip is-idle"
+            aria-label="Coverage — no source loaded">— no source</span>
+    {%- elif cov.unavailable -%}
+      <span class="fmt-cov-chip is-idle"
+            aria-label="Coverage unavailable">unavailable</span>
+    {%- else -%}
+      {%- for r in cov.rows -%}
+      <span class="fmt-cov-chip {% if r.fallback %}is-warn{% endif %}"
+            aria-label="Source {{ r.key }} — {{ r.percent }} percent of frames convert{% if r.fallback %}, will fall back to the plain envelope blend{% endif %}"
+            >{{ r.key }} {{ r.percent }}%{% if r.fallback %} ⚠ will fall back{% endif %}</span>
+      {%- endfor -%}
+      {%- if cov.cropped %}<span class="fmt-cov-note">first {{ '%g' % cov.window }}s</span>{% endif -%}
+    {%- endif -%}
+  </span>
+  <span class="fmt-cov-info">
+    <span class="info-dot" tabindex="0" role="button" aria-label="About coverage"
+          data-info="COVERAGE — the share of analysis frames whose LPC envelope
+actually converts to line spectral frequencies at the current ORDER, measured
+before the render on the loaded sources with the engine's own conversion and
+its own acceptance gate. A frame that does not convert is not rendered with a
+formant glide at all: it falls back to a plain envelope blend, which is the
+dissolve this engine exists to avoid, and the render's warning says the same
+thing this readout does. It is measured per source, because a pooled figure
+cannot tell you WHICH file will dissolve.
+{% if cov and cov.cropped %}Measured on the first {{ '%g' % cov.window }}s of each source — the render length, capped at 10s.
+{% endif %}{% if cov and cov.rows and cov.clamped_order != cov.order %}ORDER {{ cov.order }} is clamped to {{ cov.clamped_order }} at this FFT, and {{ cov.clamped_order }} is what was measured.
+{% endif %}This is not a quality score: 100% says the glide ran on every frame,
+not that it sounds good.">i</span>
+  </span>
+</div>

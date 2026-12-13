@@ -1,0 +1,26 @@
+{# ──────────────────────────────────────────────────────────
+   _fx_pane_tapedelay.html · Full tape-echo model
+   Param keys match engine/effects.py::apply_tape_delay exactly
+   (time_ms, feedback, wow_flutter, tone, drive, mix).
+   Renders inside its own chain row's accordion pane; the
+   panel-head is gone (see fx_info in _macros.html for the prose).
+─────────────────────────────────────────────────────────── #}
+{% from '_macros.html' import num %}
+
+<form class="fx-pane-form" method="post" hx-push-url="false" action="{{ url_for('set_fx_params', id=item.id) }}"
+      onchange="this.requestSubmit()">
+  <div class="fx-params">
+    <label class="fx-field"><span class="lbl">Time</span>
+      <div class="v-row">{{ num('time_ms', item.params.time_ms, 'wide', '1') }}<span class="fx-unit">ms</span></div></label>
+    <label class="fx-field"><span class="lbl">Feedback</span>
+      <div class="v-row">{{ num('feedback', item.params.feedback, 'wide', '0.01') }}</div></label>
+    <label class="fx-field"><span class="lbl">Wow / Flutter</span>
+      <div class="v-row">{{ num('wow_flutter', item.params.wow_flutter, 'wide', '0.01') }}</div></label>
+    <label class="fx-field"><span class="lbl">Tone</span>
+      <div class="v-row">{{ num('tone', item.params.tone, 'wide', '0.01') }}</div></label>
+    <label class="fx-field"><span class="lbl">Drive</span>
+      <div class="v-row">{{ num('drive', item.params.drive, 'wide', '0.01') }}</div></label>
+    <label class="fx-field"><span class="lbl">Mix</span>
+      <div class="v-row">{{ num('mix', item.params.mix, 'wide', '0.01') }}</div></label>
+  </div>
+</form>

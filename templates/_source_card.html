@@ -1,0 +1,332 @@
+{# ──────────────────────────────────────────────────────────
+   _source_card.html · TWO-TIER card (Sources Column Reference,
+   owner-approved 2026-07-10). Head = badge · name · duration · optional
+   compatibility info · chevron. Everything else lives in the
+   drawer BELOW the waveform: a wrapping chip row (transport · replace
+   · pitch · REV · trim-reset), then GAIN, ADSR and CONFORM. Cards
+   size to content; vertical pressure is managed by the fold pattern,
+   never a height clip.
+   Required context: source — dict with id, filename, duration,
+     sample_rate, channels, sample_count, waveform, adsr, pitch,
+     reversed, is_active, gain_db, trim_start, trim_end,
+     adsr_env, adsr_overlay_path, compatibility
+─────────────────────────────────────────────────────────── #}
+{% from '_macros.html' import adsr_row, adsr_field %}
+
+{# `is_active` is the COMPUTED render-set flag (loaded AND enabled AND
+   slotted). A loaded-but-disabled card (not currently in the 2-way morph) dims
+   but still shows its waveform/controls so you can prep/preview it. #}
+{% set _dim_2way     = (source.filename and not source.is_active) %}
+{# Owner report 2026-08-11 — THE DEAD END. `dim-2way` carries
+   `pointer-events: none` on the whole card, and it means only "not in the
+   morph". That conflates two states the interlock treats differently:
+
+     morph FULL   clicking an inactive card must do nothing (owner decision
+                  2026-06-07: a clean slot interlock, never an auto-swap)
+     slot OPEN    clicking an inactive card is THE way to fill the slot
+
+   With both painted inert, the letter badge became a one-way switch: every
+   click could only ever remove a source. Disable A, then disable B, and all
+   four cards are dimmed, `pointer-events: none`, showing the not-allowed
+   cursor — with no control left on screen that can put one back. The only
+   escape was a round trip through 4-WAY (which re-seeds `source_slots`).
+
+   `_slots_open` is that missing distinction, and the count is computed ONCE
+   here because the badge's own title already needed it: two readers of
+   "how full is the morph" that can disagree is how the tooltip and the
+   affordance drift apart. #}
+{% set _active_n     = state.sources | selectattr('is_active') | list | length %}
+{% set _slots_open   = state.channels != 4 and _active_n < 2 %}
+{% set _can_enable   = _dim_2way and _slots_open %}
+{% set _ctrls_disabled = not source.filename %}
+{% set _sd_ok        = state.sounddevice_available %}
+{% set _play_disabled = _ctrls_disabled or not _sd_ok %}
+{% set _gain_disabled = _ctrls_disabled %}
+{% set _adsr_disabled = _ctrls_disabled %}
+
+{# Beacon the FIRST card that isn't in the render set when
+   loading sources is the next action (only ever one beacon on screen) #}
+{% set _beacon = coach is defined and coach.next_action == 'load_sources'
+   and source.id == (state.sources | rejectattr('is_active') | map(attribute='id') | first) %}
+<div class="source {% if not source.filename %}empty{% endif %}{% if _dim_2way %} dim-2way{% endif %}{% if _can_enable %} can-enable{% endif %}{% if _beacon %} is-next{% endif %}{% if state.channels != 4 and not source.filename and source.id in ('C', 'D') %} slot-hidden-2way{% endif %}"
+     id="source-card-{{ source.id }}" data-id="{{ source.id }}"
+     data-foldable="src-{{ source.id }}">
+
+  {# The body (head + waveform + drawer) is
+     gated on `source.filename`. An empty slot renders ONLY a compact
+     dashed drop row (below); no dimmed control stack. This was the single
+     biggest cause of the "washed-out wall of grey" in the old build. #}
+  {% if source.filename %}
+
+  {# ── TIER 1 · head — badge · name · duration · compatibility · chevron ── #}
+  <div class="source-head">
+    {# Letter badge is the enable toggle. 2-way: click to add/remove
+       this source from the morph (a 3rd is refused with a warning). 4-way:
+       inert (all four corners participate). Disabled when no audio is loaded. #}
+    {% if state.channels == 4 %}
+    <span class="letter {% if source.is_active %}is-on{% endif %}"
+          title="4-way: all loaded sources participate">{{ source.id }}</span>
+    {% else %}
+    <form method="post" hx-push-url="false" action="{{ url_for('source_action', id=source.id) }}"
+          hx-target="#source-card-{{ source.id }}" hx-swap="outerHTML"
+          hx-select="#source-card-{{ source.id }}"
+          hx-select-oob="#action-rail, #morph-output-panel, #source-tools{% for s in state.sources if s.id != source.id %}, #source-card-{{ s.id }}{% endfor %}"
+          class="inline-form letter-form">
+      <button type="submit" name="action" value="toggle_enabled"
+              class="letter letter-btn {% if source.is_active %}is-on{% endif %}"
+              {% if not source.filename %}disabled{% endif %}
+              title="{% if source.is_active %}enabled · click to remove from the morph{% elif source.filename %}{% if not _slots_open %}morph is full (2 sources) · disable one first to use this source{% else %}disabled · click to use as a morph source{% endif %}{% else %}load audio to enable{% endif %}">{{ source.id }}</button>
+    </form>
+    {% endif %}
+
+    {% if source.filename %}
+      <span class="name" title="{{ source.filename }}">{{ source.filename }}</span>
+      <span class="source-head-meta">{{ '%.1f' % source.duration }} s · {{ (source.sample_rate / 1000)|round(1) }} k · {{ 'mono' if source.channels == 1 else 'stereo' }}</span>
+      {% if source.compatibility %}
+      <span class="info-dot source-compat-dot" tabindex="0" role="button"
+            aria-label="Source {{ source.id }} compatibility details"
+            data-info="{{ source.compatibility | map(attribute='text') | join(' ') }}">i</span>
+      {% endif %}
+    {% else %}
+      <span class="name empty">— drop source {{ source.id }} —</span>
+    {% endif %}
+
+    {# Fold the card to its head row (fold, never scroll) #}
+    <button type="button" class="collapse-chev" title="collapse / expand card"
+            aria-label="Collapse or expand source {{ source.id }}" aria-expanded="true">⌄</button>
+  </div>
+
+  {# ── TIER 2a · waveform (drop target · trim handles) ─────────── #}
+  <div class="wave {% if source.reversed %}is-reversed{% endif %}" data-wave="{{ source.id }}"
+       data-upload-url="{{ url_for('source_action', id=source.id) }}"
+       {% if source.filename %}data-trim-url="{{ url_for('source_action', id=source.id) }}"{% endif %}>
+    {% set _waveform = source.waveform or [] %}
+    {% set _env = source.adsr_env or ([1.0] * _waveform|length) %}
+    {% set _gain_db = source.gain_db|default(0.0)|float %}
+    {% set _muted   = _gain_db <= -60.0 %}
+    {% set _gmult   = 0.0 if _muted else (10 ** (_gain_db / 20.0)) %}
+    {% set _floor   = 0.0 if _muted else 1.0 %}
+    {% set _ns = namespace(clip=false) %}
+    {% set _bars = [] %}
+    {# 2026-08-06 — `_env` is REGENERATED every request at SOURCE_WAVEFORM_BARS
+       (ui_state, adsr_envelope_bars) while `_waveform` is whatever was stored
+       on the source when it was uploaded. Indexing one by the other's length
+       assumed the two can never disagree, and they can: any change to
+       SOURCE_WAVEFORM_BARS leaves already-loaded sources with a longer
+       waveform than env, and `_env[i]` past the end is Undefined, which turns
+       the whole page into a 500. Falling back to unity gain keeps the card
+       rendering; the envelope shading is simply flat for the overhang. #}
+    {% for v in _waveform %}
+      {%- set _e = _env[loop.index0] if loop.index0 < (_env|length) else 1.0 -%}
+      {%- set _hraw = v * _e * _gmult * 100 -%}
+      {%- if _hraw > 100 -%}{%- set _ns.clip = true -%}{%- endif -%}
+      {%- set _h = [_floor, [_hraw, 100]|min]|max -%}
+      {%- set _ignored = _bars.append(_h) -%}
+    {% endfor %}
+    <div class="bars{% if _ns.clip %} clipping{% endif %}">
+      {% for _h in _bars %}<i style="height: {{ _h|round(1) }}%"></i>{% endfor %}
+    </div>
+    {% if source.filename and source.adsr_overlay_path %}
+    <svg class="adsr-line" viewBox="0 0 100 100" preserveAspectRatio="none">
+      <path d="{{ source.adsr_overlay_path }}" fill="none" stroke="currentColor"
+            stroke-width="1" stroke-dasharray="2 2" opacity="0.45" vector-effect="non-scaling-stroke"/>
+    </svg>
+    {% endif %}
+    {% if source.filename %}
+    <div class="trim-mask trim-mask-l" style="width: {{ ((source.trim_start|default(0)) * 100)|round(2) }}%"></div>
+    <div class="trim-mask trim-mask-r" style="width: {{ ((1 - (source.trim_end|default(1))) * 100)|round(2) }}%"></div>
+    {# The handles were bare <div>s: no tabindex, no
+       role, no keydown, so trim was mouse-exclusive. They are now real
+       ARIA sliders (app_v2.js handles arrows, Shift for a coarse step, and
+       Home/End) with the position exposed as a percentage AND, where the
+       duration is known, as seconds — which is the number a user actually
+       thinks in. #}
+    {% set _dur = source.duration|default(0)|float %}
+    {% set _ts = (source.trim_start|default(0))|float %}
+    {% set _te = (source.trim_end|default(1))|float %}
+    <div class="trim-handle trim-handle-l" data-trim="start"
+         role="slider" tabindex="0"
+         aria-label="Source {{ source.id }} trim start"
+         aria-valuemin="0" aria-valuemax="100"
+         aria-valuenow="{{ (_ts * 100)|round(2) }}"
+         aria-valuetext="{{ (_ts * 100)|round(1) }}%{% if _dur > 0 %}, {{ (_ts * _dur)|round(2) }} seconds{% endif %}"
+         {% if _dur > 0 %}data-duration="{{ '%.4f' % _dur }}"{% endif %}
+         style="left: {{ (_ts * 100)|round(2) }}%"
+         title="drag or use arrow keys to set start · double-click to reset"></div>
+    <div class="trim-handle trim-handle-r" data-trim="end"
+         role="slider" tabindex="0"
+         aria-label="Source {{ source.id }} trim end"
+         aria-valuemin="0" aria-valuemax="100"
+         aria-valuenow="{{ (_te * 100)|round(2) }}"
+         aria-valuetext="{{ (_te * 100)|round(1) }}%{% if _dur > 0 %}, {{ (_te * _dur)|round(2) }} seconds{% endif %}"
+         {% if _dur > 0 %}data-duration="{{ '%.4f' % _dur }}"{% endif %}
+         style="left: {{ (_te * 100)|round(2) }}%"
+         title="drag or use arrow keys to set end · double-click to reset"></div>
+    {% endif %}
+  </div>
+
+  {# ── TIER 2b · drawer — controls WRAP, nothing touches the edge ── #}
+  <div class="src-drawer">
+
+    <div class="src-drawer-chips">
+      <button type="button" class="chip source-play-chip"
+              aria-label="Play source {{ source.id }}"
+              {% if _play_disabled %}disabled{% endif %}
+              title="{% if not source.filename %}drop audio to enable preview
+                     {%- elif not _sd_ok %}sounddevice not installed · playback disabled
+                     {%- else %}preview source through device out{% endif %}"
+              onclick="{% if not _play_disabled %}fetch('{{ url_for('source_play', id=source.id) }}', {method:'POST', headers:{'HX-Request':'true'}}){% else %}return false;{% endif %}"><span class="source-play-glyph">▶</span></button>
+      <button type="button" class="chip source-play-chip"
+              aria-label="Stop source playback"
+              {% if _play_disabled %}disabled{% endif %}
+              title="{% if not source.filename %}drop audio to enable stop
+                     {%- elif not _sd_ok %}sounddevice not installed · playback disabled
+                     {%- else %}stop playback{% endif %}"
+              onclick="{% if not _play_disabled %}fetch('{{ url_for('transport') }}', {method:'POST', headers:{'Content-Type':'application/x-www-form-urlencoded','HX-Request':'true'}, body:'action=stop'}){% else %}return false;{% endif %}"><span class="source-stop-glyph">■</span></button>
+
+      {# Upload / replace — surgical fragment swap. #}
+      <form method="post" hx-push-url="false" action="{{ url_for('source_action', id=source.id) }}"
+            enctype="multipart/form-data"
+            hx-encoding="multipart/form-data"
+            hx-target="#source-card-{{ source.id }}"
+            hx-swap="outerHTML"
+            hx-select="#source-card-{{ source.id }}"
+            hx-select-oob="#action-rail, #morph-output-panel, #source-tools{% for s in state.sources if s.id != source.id %}, #source-card-{{ s.id }}{% endfor %}"
+            class="inline-form">
+        <label class="chip source-upload-label" data-file-trigger tabindex="0" role="button"
+               aria-label="Replace source {{ source.id }} audio"
+               title="{% if source.filename %}replace audio{% else %}browse for audio{% endif %}">
+          <span class="source-upload-glyph">{% if source.filename %}↺ REPLACE{% else %}BROWSE{% endif %}</span>
+          <input type="file" name="file" accept=".wav,.flac,.aif,.aiff,.ogg,.mp3"
+                 class="hidden-input" onchange="this.form.requestSubmit()">
+        </label>
+      </form>
+
+      {# Pitch + REV — ALWAYS rendered, `disabled` when no audio.
+         Owner QA 2026-07-26: the ▲▼ stepper pair was removed. It was the
+         only control in the app drawn as a stacked micro-stepper (two
+         16×9px chips), it cost width in the wrapping chip row, and the
+         field beside it was readonly — so the ONLY way to set pitch was
+         100 cents at a time. The field is now a real number input: drag it
+         vertically to scrub (the shared drag-number component, 10 cents per
+         pixel, Shift ×10, Alt ×0.1) or type an exact value. #}
+      <form class="ctrls contents-form" method="post" hx-push-url="false"
+            onchange="this.requestSubmit()"
+            action="{{ url_for('source_action', id=source.id) }}">
+        <span class="source-pitch-group"
+              title="pitch in cents — drag the field to scrub, or type an exact value">
+          <input class="num-input source-pitch-input" type="number" name="pitch"
+                 aria-label="Source {{ source.id }} pitch in cents"
+                 value="{{ source.pitch if source.filename else 0 }}"
+                 min="-2400" max="2400" step="10"
+                 {% if _ctrls_disabled %}disabled{% endif %}>
+          <span class="source-pitch-unit">¢</span>
+        </span>
+        <button class="chip {% if source.reversed %}is-active{% endif %}" name="action" value="reverse"
+                {% if _ctrls_disabled %}disabled{% endif %}>REV</button>
+        {# Ping-pong (2026-08-14). Two glyphs, deliberately: this row already
+           lost the TRIM ⟲ chip for orphaning onto a second row at narrow
+           column widths, so the new chip is the narrowest label that still
+           reads as back-and-forth rather than as loop-to-start. Same form,
+           same action vocabulary as REV — one more `name=action` value, no new
+           JS and no new route. #}
+        <button class="chip {% if source.loop_mode == 'pingpong' %}is-active{% endif %}"
+                name="action" value="loop_mode"
+                title="Ping-pong: when this source is shorter than the render, scrub it back and forth to fill the time instead of letting it stop"
+                {% if _ctrls_disabled %}disabled{% endif %}>⇄</button>
+      </form>
+      {# TRIM ⟲ chip removed: it orphaned onto a second row at
+         narrow column widths, and the waveform handles already reset on
+         double-click (see the handle titles above). The trim_start /
+         trim_end route handling is unchanged. #}
+    </div>
+
+    {# The numeric TRIM row added 2026-07-26 was REMOVED the same day on
+       owner QA: it made a loaded card a row taller and the sources stack
+       is the tightest vertical budget in the app. Trim precision now lives
+       entirely on the handles — they are ARIA sliders with arrow keys
+       (0.5% / 5% with Shift), Home/End and Delete-to-reset, so the
+       keyboard path the row was carrying is unaffected. The route still
+       accepts trim_start_pct / trim_end_pct; nothing posts them today.
+       Do not reinstate this row without a height budget for it. #}
+
+    {# GAIN — full-width bar row #}
+    {% set _gv  = source.gain_db|default(0.0)|float %}
+    {% set _gvc = [[_gv, -60.0]|max, 12.0]|min %}
+    {% set _gpct = ((_gvc - -60.0) / 72.0 * 100)|round(2) %}
+    <form method="post" hx-push-url="false" action="{{ url_for('source_action', id=source.id) }}"
+          class="src-gain-form-row" novalidate
+          onchange="this.requestSubmit()"
+          hx-target="#source-card-{{ source.id }}"
+          hx-swap="outerHTML"
+          hx-select="#source-card-{{ source.id }}">
+      <div class="adsr-field src-gain-field" data-min="-60" data-max="12">
+        {# The unit rides the LABEL, not the value row. The value is
+           then the last item in the row, so its right edge is the field's
+           right edge — the axis the four ADSR values below already use. #}
+        <span class="lbl">GAIN <span class="unit">dB</span></span>
+        <div class="adsr-bar-row">
+          <div class="adsr-bar">
+            <div class="track">
+              <div class="fill" style="width: {{ _gpct }}%;"></div>
+            </div>
+          </div>
+          <input class="num-input" type="number" name="src_{{ source.id }}_gain_db"
+                 aria-label="Source {{ source.id }} gain in decibels"
+                 value="{{ '%.1f' % _gv }}"
+                 min="-60" max="12" step="0.1"
+                 {% if _gain_disabled %}disabled{% endif %}>
+        </div>
+      </div>
+    </form>
+
+    {# ADSR #}
+    <form method="post" hx-push-url="false" action="{{ url_for('source_action', id=source.id) }}"
+          onchange="this.requestSubmit()"
+          hx-target="#source-card-{{ source.id }}"
+          hx-swap="outerHTML"
+          hx-select="#source-card-{{ source.id }}">
+      {% set _adsr_max = source.duration if (source.duration or 0) > 0.5 else state.length %}
+      {# env_path — the LIVE envelope between the tension fields. Same path
+         the dotted waveform overlay uses, so the diagram in the row you edit
+         tension in is the envelope that will actually be applied. #}
+      {{ adsr_row('src_' ~ source.id, source.adsr, disabled=_adsr_disabled,
+                  max_time=_adsr_max, env_path=source.adsr_overlay_path) }}
+    </form>
+
+    {# Owner QA 2026-07-26 — the per-card Conform row is GONE. It cost every
+       card a row to say "raw" almost all of the time, and its CONFORM /
+       REVERT chip was misleading: `conform_revert` was never per-source, it
+       has always reset every card and switched the mode off globally. The
+       control now lives once, beside CONFORM in Morph Engine ▸ Freq Follow,
+       where the mode it belongs to is chosen.
+       `conform_status` / `conform_note` stay on the state — presets carry
+       them and the render path reads them; only the presentation moved, and
+       the per-source notes are summarised beside the global pair so no
+       diagnostic is lost. #}
+  </div>
+
+  {% else %}
+  {# ── EMPTY slot · a single dashed drop row.
+     Drop audio onto it OR click to browse; the drop-upload wiring
+     (data-wave + data-upload-url, read by app_v2.js) stays bound so a
+     file can still land here. Fills the slot via the same surgical
+     fragment swap the loaded card uses (card + rail + output + siblings). #}
+  <form method="post" hx-push-url="false" action="{{ url_for('source_action', id=source.id) }}"
+        enctype="multipart/form-data" hx-encoding="multipart/form-data"
+        hx-target="#source-card-{{ source.id }}" hx-swap="outerHTML"
+        hx-select="#source-card-{{ source.id }}"
+        hx-select-oob="#action-rail, #morph-output-panel, #source-tools{% for s in state.sources if s.id != source.id %}, #source-card-{{ s.id }}{% endfor %}"
+        class="inline-form source-empty-form">
+    <label class="source-head source-empty-drop" data-file-trigger tabindex="0" role="button"
+           aria-label="Choose audio for source {{ source.id }}"
+           data-wave="{{ source.id }}"
+           data-upload-url="{{ url_for('source_action', id=source.id) }}"
+           title="drop audio here, or click to browse — source {{ source.id }}">
+      <span class="name empty">＋ DROP SOURCE {{ source.id }}</span>
+      <input type="file" name="file" accept=".wav,.flac,.aif,.aiff,.ogg,.mp3"
+             class="hidden-input" onchange="this.form.requestSubmit()">
+    </label>
+  </form>
+  {% endif %}
+</div>

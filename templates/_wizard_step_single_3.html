@@ -1,0 +1,98 @@
+{# ──────────────────────────────────────────────────────────
+   _wizard_step_single_3.html · Shape.
+   Curve presets reuse the studio's exact hx-post contract
+   (/set/mseg/preset returns the #engine-canvas fragment), so the
+   wizard embeds a REAL engine canvas — same id, same endpoint — and
+   app_v2.js's delegated node-drag editing works here for free.
+   Length + quality post the existing /set/globals fields.
+─────────────────────────────────────────────────────────── #}
+<div class="wiz-step-body">
+  <div class="wiz-hero">Shape the morph.</div>
+  <p class="wiz-lead">The curve is how much of sound B you hear over time —
+    pick a shape, then drag the nodes to fine-tune it.</p>
+
+  <div class="mseg-presets wiz-curve-presets" role="group" aria-label="Envelope presets">
+    {% for key, label, tip in [
+         ('ramp_up', 'Ramp ↗',  'Linear A→B sweep'),
+         ('ramp_dn', 'Ramp ↘',  'Linear B→A sweep'),
+         ('swell',   'Swell ↗', 'Ease-in rise (slow, then up to B)'),
+         ('decay',   'Decay ↘', 'Ease-in fall (slow, then down to A)'),
+         ('hold',    'Static —', 'Hold at 50/50')] %}
+    <button type="button" class="chip ghost sm mseg-preset"
+            hx-post="{{ url_for('set_mseg_preset') }}"
+            hx-vals='{"name": "{{ key }}"}'
+            hx-target="#engine-canvas" hx-swap="innerHTML"
+            title="{{ tip }}">{{ label }}</button>
+    {% endfor %}
+  </div>
+
+  {# .engine[data-mode] wrapper — the mode-visibility CSS hides .mode-mseg /
+     .mode-pad by default and shows them ONLY under an .engine[data-mode=…]
+     ancestor (app.css "mode-mode visibility"). The studio gets this from
+     morph.html's panel div; without it the wizard's canvas rendered as an
+     empty box (owner QA 2026-07-15: "no morph curve to edit"). Same
+     data-mode source as the studio: engine.mode (channel-coupled). #}
+  <div class="engine" data-mode="{{ engine.mode }}">
+    <div class="engine-canvas wiz-curve-canvas" id="engine-canvas"
+         data-mseg-endpoint="{{ url_for('set_mseg_segments') }}">
+      {% include '_engine_canvas.html' %}
+    </div>
+  </div>
+
+  <div class="wiz-inline-action">
+    {# This offered 0.5-30 in 0.5 steps
+       while the server accepts [0.05, 60.0] snapped to 0.1 (_LENGTH_MIN /
+       _LENGTH_MAX / _norm_length). With no `novalidate`, requestSubmit()
+       runs constraint validation, so a user arriving from the studio with
+       length 45 could not submit ANY edit on this step — the form silently
+       refused. The studio's own input (utility bar) declares no bounds at
+       all and lets the server clamp; matched here, with novalidate so the
+       browser can never veto a value the server would accept. #}
+    <form method="post" hx-push-url="false" action="{{ url_for('set_globals') }}" class="contents-form" novalidate>
+      <label class="grp"><span class="lbl">LENGTH</span>
+        <input class="num-input" type="number" name="length"
+               value="{{ '%.1f' % state.length }}" min="0.05" max="60" step="0.1"
+               onchange="this.form.requestSubmit()">
+      </label>
+    </form>
+    <span class="wiz-hint-text">seconds of output</span>
+  </div>
+
+  {# This posted `quality`, the four-name preset the studio
+     bar carried. That key is deleted: in the studio the names were a
+     shorthand for FFT and OVERLAP, which now sit on screen beside the
+     estimate they drive, and a stored label that a manual edit could
+     contradict was worth less than the two numbers.
+
+     In the WIZARD the shorthand still earns its place — this flow shows no
+     FFT field, so there is nothing for a label to contradict. So the chips
+     survive and post the values DIRECTLY, and "which one is lit" is derived
+     by comparing what is actually set rather than read from a stored name.
+     Nothing can go stale, because nothing is stored. #}
+  <div class="wiz-inline-action">
+    <span class="lbl wiz-detail-lbl">DETAIL</span>
+    {# 2026-08-06 — the whole ladder is DERIVED now (ui_state.detail_ladder,
+       exposed as a Jinja global), not restated here.
+
+       It was `[('Draft', 2048, 2), ('Balanced', 16384, 4), ('High', 32768, 8)]`
+       — three hand-written pairs climbing the FFT axis, which in a MORPH is the
+       smearing axis, not the quality axis. "High" at 32768 averaged the two
+       sources over a 743 ms window per frame; it was the worst-sounding rung
+       here for most material. The rungs now vary OVERLAP (the hop) and hold FFT
+       at the default, which is exactly what the hint below has always said this
+       control does. See detail_ladder() for the measurements.
+
+       Deriving it also removes the failure the previous pass only half-fixed:
+       "which rung is lit" is computed by comparing state.fft/state.overlap to
+       these numbers, so a literal that drifts from the default lights nothing
+       at all on a fresh session. #}
+    {% for label, _fft, _ov in detail_ladder() %}
+    <form method="post" hx-push-url="false" action="{{ url_for('set_globals') }}" class="contents-form">
+      <input type="hidden" name="overlap" value="{{ _ov }}">
+      <button type="submit" name="fft" value="{{ _fft }}"
+              class="chip{% if state.fft == _fft and state.overlap == _ov %} is-active{% endif %}">{{ label }}</button>
+    </form>
+    {% endfor %}
+    <span class="wiz-hint-text">how finely the morph is computed — Draft is quick, High digs deep</span>
+  </div>
+</div>

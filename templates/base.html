@@ -1,0 +1,137 @@
+{# ──────────────────────────────────────────────────────────
+   TRANSMUTATION · base.html
+   ──────────────────────────────────────────────────────────
+   Stage shell · 1920×1080 scaled to viewport via JS.
+   Child templates fill the workspace block.
+
+   Required context:
+     state          dict of global params (quality, fft, …)
+     active_tab     "morph" | "effects"
+     progress       optional int 0–100
+─────────────────────────────────────────────────────────── #}
+<!doctype html>
+{# Theme lives as an attribute on the root; both palettes
+   share every token name, so this one attribute re-skins the whole app. #}
+<html lang="en" data-theme="{{ settings.theme|default('auto') }}">
+<head>
+  <meta charset="utf-8">
+  <title>{% block title %}TRANSMUTATION{% endblock %}</title>
+  <meta name="viewport" content="width=1920">
+  {# Tells the browser both palettes exist, so native
+     form controls, scrollbars and the canvas behind the page render in the
+     right chrome instead of light-mode chrome under the dark theme. #}
+  <meta name="color-scheme" content="light dark">
+  {# Resolve the 'auto' theme BEFORE first paint. Inline and this early on
+     purpose: deferring it to app_v2.js (loaded at the foot of <body>)
+     would paint the light palette first and flash. data-theme-auto marks
+     that no explicit choice has been made, so app_v2.js can keep
+     following the OS and the theme toggle knows to stop. #}
+  <script>
+    (function () {
+      var r = document.documentElement;
+      if (r.getAttribute('data-theme') !== 'auto') return;
+      r.setAttribute('data-theme-auto', '1');
+      r.setAttribute('data-theme',
+        window.matchMedia &&
+        window.matchMedia('(prefers-color-scheme: dark)').matches
+          ? 'dark' : 'light');
+    })();
+  </script>
+  {# Per-tab identity. The JS bootstrap in app_v2.js reads
+     this content into sessionStorage and attaches it as the
+     X-TM-Tab header on every subsequent HTMX request. #}
+  <meta name="tm-tab" content="{{ tab_id|default('__legacy_singleton__') }}">
+  {# The Google Fonts preconnects and stylesheet
+     were removed 2026-07-26. The two families are vendored under
+     static/vendor/fonts and declared in tokens.css, so a cold start
+     neither phones home nor reflows waiting on a font. #}
+  {# Favicon — the "Seam" mark. There was NO favicon here at all until
+     2026-08-12, so every tab showed the browser's blank-page glyph.
+     The SVG is logos/assets/seam-favicon.svg: the single centre pillar,
+     which the identity sheet specifies for <=16px because the five-pillar
+     mark closes up at tab size. The two PNGs are the same design rastered
+     at exact sizes for browsers that skip the SVG. All three are the
+     FAVICON design, not the full mark (that is seam-full-*.png) — mixing
+     the two is what makes an icon set look wrong at one size only.
+     v=asset_v matches the cache-bust every other static asset uses. #}
+  <link rel="icon" type="image/svg+xml"
+        href="{{ url_for('static', filename='img/seam-favicon.svg', v=asset_v) }}">
+  <link rel="alternate icon" type="image/png" sizes="32x32"
+        href="{{ url_for('static', filename='img/favicon-32.png', v=asset_v) }}">
+  <link rel="alternate icon" type="image/png" sizes="16x16"
+        href="{{ url_for('static', filename='img/favicon-16.png', v=asset_v) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/tokens.css', v=asset_v) }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css', v=asset_v) }}">
+</head>
+{# data-density="comfortable" sat here until the orphan sweep of 2026-08-02.
+   Nothing styled it and nothing read it — see the note in app_v2.js. #}
+<body hx-boost="true"
+      hx-target="body"
+      hx-swap="outerHTML show:no-scroll"
+      hx-indicator=".status-strip .progress">
+<div class="viewport">
+  {# The stage is transformed, and a transform creates
+     no layout box, so zooming past the fit would clip with nothing to
+     scroll. This empty in-flow box carries the SCALED dimensions (set by
+     fitStage in app_v2.js) purely so .viewport has a scroll extent. It
+     paints nothing and is hidden from assistive tech. #}
+  <div class="stage-sizer" aria-hidden="true"></div>
+  <div class="stage">
+
+    {% include '_utility_bar.html' %}
+
+    {# The five-step pipeline strip is DELETED, with
+       the two `{% set %}` lines that existed only to feed it. (Its step labels
+       are deliberately NOT quoted here: the spec's own verification greps the
+       templates for them, and a comment naming them would fail a check that is
+       supposed to prove they are gone.)
+       The coach rail in the workflow column does the same job better (owner),
+       and on the studio pages this bar now has nothing to render, so it
+       collapses and returns its 32 px to the workspace — that is where the
+       canvas's extra height comes from.
+
+       ⚠ The ELEMENT survives: on /wizard this same `.tab-bar` renders the
+       wizard mode bar. `.tab-bar` is NOT the top bar (that is `.utility-bar`).
+       data-tab is new, so CSS can collapse it per page without touching the
+       wizard. #}
+    <div class="tab-bar" data-tab="{{ active_tab }}"></div>
+
+    <div class="workspace" data-tab="{{ active_tab }}">
+      {% block workspace %}{% endblock %}
+    </div>
+
+    {# The status strip is the app's only busy signal
+       and its only progress display, and it carried no role, no value and
+       no text alternative, so a render (the longest operation in the app,
+       minutes) was completely invisible to assistive tech. The server side
+       already has the data — _RenderToken.set_progress — and app_v2.js
+       already polls it at 4 Hz; this exposes it.
+       aria-valuenow is set by the poller and REMOVED between renders, which
+       is how an indeterminate progressbar is spelled. #}
+    <div class="status-strip" role="progressbar"
+         aria-label="Render progress" aria-valuemin="0" aria-valuemax="100">
+      <div class="progress" id="render-bar-fill"
+           style="width: {{ progress|default(0) }}%"></div>
+    </div>
+
+    {# The app had exactly one live region (the undo hint). A render
+       finishing is the moment everything else depends on, and there was no
+       way to learn it had happened without watching the screen. Server-sent
+       toasts already carry role="alert", so this covers the render
+       lifecycle only and deliberately does not duplicate them. #}
+    <div id="render-announce" class="sr-only" role="status" aria-live="polite"></div>
+
+  </div>
+</div>
+
+{# htmx was loaded from unpkg.com with no integrity
+   hash and no local fallback. Offline that silently killed every non-boosted
+   control in the app (76 hx- attributes across the templates); online it was
+   an unverified third-party script in an origin that can POST /shutdown and
+   write files. Vendored 2026-07-26; version and hash are pinned by
+   tests/test_ui_a11y_sprint.py. #}
+<script src="{{ url_for('static', filename='vendor/htmx.min.js', v=asset_v) }}"></script>
+<script src="{{ url_for('static', filename='js/app_v2.js', v=asset_v) }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

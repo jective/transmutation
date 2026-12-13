@@ -1,0 +1,16 @@
+{# ──────────────────────────────────────────────────────────
+   _engine_curve.html — RETIRED 2026-05-28
+
+   The CURVE engine mode was removed because its UX overlapped
+   fully with MSEG (identical _build_mseg math, different chrome).
+   This template is no longer included from any other template.
+
+   The accompanying state field `engine.curve_nodes` is kept on
+   the state object for legacy preset back-compat: presets that
+   pre-date the curve removal migrate `curve_nodes` →
+   `mseg.segments` automatically in `_apply_preset_to_state`.
+
+   File reduced to this comment rather than deleted so any
+   external caller / out-of-tree reference encounters a clear
+   no-op rather than a 500 on missing-template lookup.
+─────────────────────────────────────────────────────────── #}

@@ -1,0 +1,34 @@
+{# ──────────────────────────────────────────────────────────
+   wizard.html · Guided morph, five steps.
+   Extends base.html (tm-tab meta + shell come free). Every boosted
+   post round-trips back here via _resp()'s referrer redirect, so the
+   wizard drives the real engine through EXISTING setters; the only
+   wizard-owned state is the server-side step/mode cursor.
+─────────────────────────────────────────────────────────── #}
+{% extends 'base.html' %}
+
+{% block title %}Wizard — TRANSMUTATION{% endblock %}
+
+{% block workspace %}
+<div class="tabpanel is-active" data-tab="wizard">
+  {# #wiz-shell — the stable swap target for step navigation (2026-07-15 fix).
+     Every step/mode/nav control used to boost a full <body> outerHTML swap;
+     rapid clicks raced that heavy re-render, and a click landing mid-swap
+     fell through to its NATIVE action → a hard browser navigation (usually
+     to the studio — "back to the main UI"). Those controls now swap ONLY
+     #wiz-shell (hx-target/hx-select on each /wizard/step form), so the
+     <body> and its htmx handlers are never torn down and there is no
+     native-fallthrough window. display:contents keeps the two-column
+     grid (rail + body) intact. Step-body actions (upload, render,
+     exit-to-studio) keep their own behaviour. #}
+  <div id="wiz-shell" class="wiz-shell">
+    <div class="col wiz-rail">{% include '_wizard_rail.html' %}</div>
+    <div class="col wiz-body-col">
+      <div class="wiz-body">
+        {% include '_wizard_step_' ~ state.wizard.mode ~ '_' ~ state.wizard.step ~ '.html' %}
+        {% include '_wizard_nav.html' %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

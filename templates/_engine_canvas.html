@@ -1,0 +1,27 @@
+{# ──────────────────────────────────────────────────────────
+   _engine_canvas.html · inner content of #engine-canvas.
+   Extracted so the envelope-preset route (set_mseg_preset) can
+   re-render the curve + draggable nodes via an hx-swap into
+   #engine-canvas innerHTML. app_v2.js reads MSEG state from the DOM
+   (the .mseg-node / .mseg-endcap elements), so a server re-render is
+   picked up on the next drag/scroll with zero JS changes.
+   Required context: state.channels, engine.*, state.length
+─────────────────────────────────────────────────────────── #}
+{# engine.mode is channel-coupled. 2-way mode renders
+   the MSEG editor; 4-way mode renders the XY pad. data-mode on the parent
+   panel drives any CSS that depends on the active mode. #}
+{% if state.channels == 2 %}
+  {# MSEG mode — server pre-renders the polyline path so first paint
+     matches the JS render. Nodes are absolute-positioned divs. #}
+  {% include '_engine_mseg.html' %}
+{% else %}
+  {# 4-way XY pad — static puck position. #}
+  <div class="engine-pad mode-pad">
+    {% for letter in ['A','B','C','D'] %}
+    <div class="corner {{ {'A':'tl a','B':'tr b','C':'bl c','D':'br d'}[letter] }}">{{ letter }}</div>
+    {% endfor %}
+    <div class="puck" style="left: {{ (engine.pad_x * 100)|round }}%; top: {{ (engine.pad_y * 100)|round }}%;"></div>
+  </div>
+{% endif %}
+<div class="axis-label left">0.0 s · A</div>
+<div class="axis-label right">{{ '%.1f' % state.length }} s · B</div>

@@ -1,0 +1,63 @@
+{# ──────────────────────────────────────────────────────────
+   _send_output_control.html · "send this output → a source"
+   Closes the iterative process chain: a render output can be fed back
+   into a source slot (or the effects source) as a new input.
+
+   Context:
+     send_which   'morph' (morph output → A-D) | 'fx' (FX output → A-D + FX source)
+     send_confirm None | target value awaiting inline confirmation
+     send_note    optional transient note ("✓ sent to A")
+
+   The control swaps itself (#send-<which>, outerHTML) so the inline
+   overwrite-confirm appears in the SAME space — no long mouse travel,
+   no distant modal. Owner requirement.
+─────────────────────────────────────────────────────────── #}
+{% set which = send_which|default('morph') %}
+{% set targets = [('A','A'),('B','B'),('C','C'),('D','D')] %}
+{% if which == 'fx' %}{% set targets = targets + [('fxsrc','FX src')] %}{% endif %}
+{% set _labels = dict(targets) %}
+
+<div class="send-output" id="send-{{ which }}">
+  {% if send_confirm %}
+    <span class="send-confirm-label">Overwrite {{ _labels.get(send_confirm, send_confirm) }}?</span>
+    <form class="contents-form" method="post" hx-push-url="false"
+          action="{{ url_for('send_output', which=which) }}"
+          hx-post="{{ url_for('send_output', which=which) }}"
+          hx-target="#send-{{ which }}" hx-swap="outerHTML">
+      <input type="hidden" name="target" value="{{ send_confirm }}">
+      <button class="chip sm" name="confirm" value="1" title="overwrite"
+              aria-label="Confirm overwrite">✓</button>
+    </form>
+    <form class="contents-form" method="post" hx-push-url="false"
+          action="{{ url_for('send_output', which=which) }}"
+          hx-post="{{ url_for('send_output', which=which) }}"
+          hx-target="#send-{{ which }}" hx-swap="outerHTML">
+      <button class="chip ghost sm" name="cancel" value="1" title="cancel"
+              aria-label="Cancel overwrite">✕</button>
+    </form>
+  {% else %}
+    <form class="contents-form" method="post" hx-push-url="false"
+          action="{{ url_for('send_output', which=which) }}"
+          hx-post="{{ url_for('send_output', which=which) }}"
+          hx-target="#send-{{ which }}" hx-swap="outerHTML">
+      <select name="target" class="input sm send-output-pick"
+              aria-label="Send this output to"
+              onchange="this.form.requestSubmit()" title="send this output to a source">
+        <option value="">send to ▾</option>
+        {% for v, l in targets %}<option value="{{ v }}">{{ l }}</option>{% endfor %}
+      </select>
+    </form>
+    {% if send_note %}<span class="send-note">{{ send_note }}</span>
+    {% else %}
+    {# A caption here ("feeds a source — iterate the
+       morph") explained the loopback control, but
+       it spilled its box, and the select beside it already says "send
+       to ▾", which is self-explanatory. The explanation survives as an
+       info dot — the same affordance the FX rows and source cards use —
+       so nothing is lost but the width. #}
+    <span class="info-dot" tabindex="0" role="button"
+          aria-label="What does sending an output to a source do?"
+          data-info="Sending an output into a source slot feeds it back as morph input, so you can iterate on a render instead of starting over. The slot keeps its own gain, envelope and trim.">i</span>
+    {% endif %}
+  {% endif %}
+</div>

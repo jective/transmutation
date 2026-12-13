@@ -1,0 +1,30 @@
+{# ──────────────────────────────────────────────────────────
+   _fx_pane_subharmonic.html · Subharmonic generator
+   Param keys match engine/effects.py::apply_subharmonic exactly
+   (mode, amount, tone, mix, attack, release).
+   Renders inside its own chain row's accordion pane; the
+   panel-head is gone (see fx_info in _macros.html for the prose).
+─────────────────────────────────────────────────────────── #}
+{% from '_macros.html' import num %}
+
+<form class="fx-pane-form" method="post" hx-push-url="false" action="{{ url_for('set_fx_params', id=item.id) }}"
+      onchange="this.requestSubmit()">
+  <div class="fx-params">
+    <label class="fx-field"><span class="lbl">Mode</span>
+      <div class="v-row"><select name="mode" class="input fx-mode-select" onchange="this.form.requestSubmit()">
+        {% for m in ['reinforce', 'synth', 'both'] %}
+          <option value="{{ m }}" {% if item.params.mode == m %}selected{% endif %}>{{ m|upper }}</option>
+        {% endfor %}
+      </select></div></label>
+    <label class="fx-field"><span class="lbl">Amount</span>
+      <div class="v-row">{{ num('amount', item.params.amount, 'wide', '0.01') }}</div></label>
+    <label class="fx-field"><span class="lbl">Tone</span>
+      <div class="v-row">{{ num('tone', item.params.tone, 'wide', '0.01') }}</div></label>
+    <label class="fx-field"><span class="lbl">Mix</span>
+      <div class="v-row">{{ num('mix', item.params.mix, 'wide', '0.01') }}</div></label>
+    <label class="fx-field"><span class="lbl">Attack</span>
+      <div class="v-row">{{ num('attack', item.params.attack, 'wide', '1') }}<span class="fx-unit">ms</span></div></label>
+    <label class="fx-field"><span class="lbl">Release</span>
+      <div class="v-row">{{ num('release', item.params.release, 'wide', '1') }}<span class="fx-unit">ms</span></div></label>
+  </div>
+</form>

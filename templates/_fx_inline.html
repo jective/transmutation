@@ -1,0 +1,45 @@
+{# ──────────────────────────────────────────────────────────
+   _fx_inline.html · COLUMN 3 — the unified FX + motion surface.
+
+   TWO panels, and that is the point: ONE modulation matrix, then the FX
+   chain accordion beneath it. The matrix and FX share one section.
+
+   ⚠ 2026-08-02 — this shipped briefly with FOUR panels (morph matrix, FX
+   matrix, Effects Source, chain) and could not fit the column. Two of them
+   should never have been here:
+     · the FX-scope matrix is now part of the ONE matrix above;
+     · `_fx_source.html` was an INTERMEDIATE shape held until the
+       render-source toggle existed. The toggle landed in `bad0b7a` and the card
+       was not removed with it — so the selector shipped twice, in two
+       columns, writing the same key.
+
+   ⚠ It MUST keep id="fx-inline": it is the target of GET /fx/card?active=…,
+   swapped outerHTML. The matrix is inside that swap target, so a chain-row
+   click re-renders it — fine, because the route renders the full page and
+   selects this fragment, and the fold state survives (`_applyFolds` is
+   bound to htmx:afterSwap).
+
+   Required context: fx, stage2, device, state
+─────────────────────────────────────────────────────────── #}
+{% from '_macros.html' import panel_head with context %}
+<div id="fx-inline" class="col fx-col">
+  <div class="panel modmatrix-panel" data-foldable="modmatrix">
+    {{ panel_head('04', 'Modulation Matrix', 'morph + FX', fold=true,
+       info='One matrix drives both the morph and the effects — there is no separate FX modulation panel. A route takes a SOURCE and moves a TARGET with it: A-D is that audio\'s own amplitude envelope, SRC is the effect chain\'s input, plus LFOs and ENV shapes you draw. AMOUNT is bipolar — centre is off, right follows the source, left inverts it.',
+       info_href=url_for('guide') ~ '#5-modulation-matrix') }}
+    {# Modulators gate the expanded view too: a registry entry
+       whose last destination row was deleted must stay visible and
+       editable, not vanish behind the folded chip. #}
+    {% if state.modulators or state.modmatrix.routes or fx.modmatrix.routes %}
+      {% include '_modmatrix_expanded.html' %}
+    {% else %}
+    <div class="modmatrix-folded" data-modmatrix>
+      <a class="chip" href="{{ url_for('add_modroute') }}" data-modmatrix-toggle>+ ADD ROUTE</a>
+      <a class="chip" href="{{ url_for('add_modulator', kind='lfo') }}" data-modmatrix-toggle>+ LFO</a>
+      <span class="count">0 routes</span>
+      <span class="modmatrix-expand-hint">click to expand</span>
+    </div>
+    {% endif %}
+  </div>
+  {% include '_fx_chain.html' %}
+</div>

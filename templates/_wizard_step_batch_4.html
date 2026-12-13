@@ -1,0 +1,55 @@
+{# ──────────────────────────────────────────────────────────
+   _wizard_step_batch_4.html · Render Queue.
+   START runs pairs × curves on the batch_runner worker; the panel
+   polls /api/batch/progress (HTML fragment for HX) every 2 s. Abort
+   stops after the in-flight job; finished files + manifest survive.
+   A running batch never touches the studio session.
+─────────────────────────────────────────────────────────── #}
+{% set _batch = state.wizard.batch|default({}) %}
+{% set _live = (_batch.pairs|default([])) | rejectattr('excluded') | list | length %}
+{% set _n = _live * (_batch.envs|default([]))|length %}
+<div class="wiz-step-body">
+  <div class="wiz-hero">Render the batch.</div>
+  <p class="wiz-lead">{{ _n }} render{{ 's' if _n != 1 }} queue up — each pair,
+    each curve, each with its recommended engine.</p>
+  <p class="wiz-hint-text">Destination: <code>{{ _batch.destination|default('~/Documents/TRANSMUTATION/batches') }}/batch_…</code>
+    · override with <code>TM_OUTPUT_DIR</code></p>
+
+  <div class="wiz-inline-action">
+    <form method="post" hx-push-url="false" action="{{ url_for('batch_start') }}" class="contents-form">
+      <button type="submit" class="wiz-cta"
+              {% if not _n %}disabled title="match pairs and pick curves first"{% endif %}>▶  START BATCH ({{ _n }})</button>
+    </form>
+  </div>
+  {# The ABORT button MOVED into _batch_progress.html, which is the only
+     surface that knows whether a batch is running. Here it was rendered on a
+     fresh step-4 view with nothing started, enabled, and clicking it was a
+     silent 204 no-op. #}
+
+  {% if _batch.error %}
+  <div class="rail-warning"><span class="icon">⚠</span><span>{{ _batch.error }}</span></div>
+  {% endif %}
+
+  {# hx-target="this" is LOAD-BEARING: without it the poll inherits
+     hx-target="body" from the boosted <body> and the first tick swaps
+     the whole page with this fragment (owner bug 2026-07-10).
+
+     aria-live, so a screen reader hears the queue advance. atomic=false
+     because the fragment grows warning and failure rows as it goes and only
+     the new ones are news.
+     The 2 s poll used to run forever, on every step-4 view, including
+     tabs where no batch had ever been started. `_polling` gates it on a live
+     batch; the START and ABORT posts both re-render this step, so the poll
+     comes back the moment one begins. A terminal fragment still gets one final
+     `load` tick, which is what paints the done row. #}
+  {% set _polling = _batch.progress_running|default(false) %}
+  <div id="batch-progress"
+       aria-live="polite" aria-atomic="false"
+       hx-get="{{ url_for('batch_progress') }}"
+       hx-target="this"
+       hx-trigger="load{% if _polling %}, every 2s{% endif %}"
+       hx-swap="innerHTML"></div>
+
+  <p class="wiz-hint-text">the batch renders on its own thread — your studio
+    render is never interrupted, and its sources and settings are untouched</p>
+</div>

@@ -1,0 +1,137 @@
+{# ──────────────────────────────────────────────────────────
+   _algorithms_panel.html · the single-algorithm morph picker.
+   Context: state.algorithms (bank LIST), state.algorithms_by_code,
+   state.stft_domain_codes, state.active_engine (the resolver's answer).
+   Rendered inline (morph.html includes it) and standalone by the
+   set_algorithm route (fragment swap into #algorithms-panel-body).
+
+   The Advanced ▸ Blend drawer (the
+   3-slot mixer, its IN-DOMAIN toggle and the caveat note) is gone; see
+   engine/morph.py's dispatch comment for why blending was the app's own
+   crossfade generator.
+
+   Owner call 2026-08-02 — the "Lab" drawer is gone too. It hid NMF, GRN
+   and PAR behind a word meaning "experimental", which after the roster cut
+   was exactly backwards: GRN and PAR are two of the three engines measured
+   to MOVE or SUBSTITUTE energy rather than average magnitudes (TRN is the
+   third), i.e. the LEAST crossfade-like engines in the app. The grouping
+   itself is real and worth keeping — it is precisely STFT_DOMAIN, engines
+   that morph frame-by-frame on a shared FFT grid vs engines that build
+   their own representation (components, grains, partials) first — so it
+   survives as a tint on the chip, explained in panel 03's info dot, with
+   membership derived from the engine rather than restated here.
+
+   Every chip is derived from the live bank. The list used to be two raw
+   literals, and after the roster cut five of them (VOC, CQT, WAV, PCA,
+   HPS) named engines with no bank row: `.get(code)` returned none, Jinja
+   rendered `a.engine_key` as the empty string, and the picker drew five
+   blank chips that posted algorithm="" (rejected 400) for three commits.
+   test_roster_removals pins the rendered set against REGISTRY.
+─────────────────────────────────────────────────────────── #}
+{% from '_macros.html' import alg_param_cell %}
+
+{# Display ORDER only. Membership comes from the bank, and the visual
+   grouping from state.stft_domain_codes — neither is a literal here. An
+   engine the bank has but this list does not is appended rather than
+   dropped, so registering one can never make it invisible. #}
+{% set _order = ['TRN','STFT','SMS','FMT','ERB','NMF','GRN','PAR'] %}
+{% set _known = _order|select('in', state.algorithms_by_code)|list %}
+{% set _rest  = state.algorithms_by_code.keys()|reject('in', _order)|list|sort %}
+{% set _codes = _known + _rest %}
+
+{# This used to be its own fallback chain:
+     state.morph_algorithm or highest-mix or 'TRN'
+   which is a SECOND implementation of "which engine is running", and it
+   started with a value that is always truthy (morph_algorithm defaults to
+   'TRN'), so the highest-mix arm was unreachable and the panel could not
+   follow the engine. `state.active_engine` is resolve_active_engine(), the
+   same function _build_morph_params and the render log read. #}
+{% set _sel = state.active_engine or 'TRN' %}
+{% set _sel_alg  = state.algorithms_by_code.get(_sel) %}
+
+<div class="panel-body flush" id="algorithms-panel-body">
+
+  {# ── single-algorithm picker — one flat radiogroup ── #}
+  <div class="alg-picker" role="radiogroup" aria-label="Morph algorithm">
+    {% for code in _codes %}
+      {% set a = state.algorithms_by_code.get(code) %}
+      <button type="button" role="radio" name="algorithm" value="{{ a.engine_key }}"
+              aria-checked="{{ 'true' if code == _sel else 'false' }}"
+              class="alg-opt {% if code not in state.stft_domain_codes %}is-resynth {% endif %}{% if code == _sel %}is-selected{% endif %}"
+              hx-post="{{ url_for('set_algorithm') }}"
+              hx-vals='{"algorithm": "{{ a.engine_key }}"}'
+              hx-target="#algorithms-panel-body" hx-swap="outerHTML"
+              title="{{ a.helper|default('') }}">{{ code }}</button>
+    {% endfor %}
+  </div>
+
+  {# ── selected engine's OWN character params (not the mix) ── #}
+  {% if _sel_alg %}
+  {# The engine-description prose is gone; its text
+     now rides an info-dot beside the engine name. Lives in the fragment so it
+     re-renders with the selected engine on each swap. #}
+  {% set _eng_info = _sel_alg.helper|default('') %}
+  {% if state.channels == 4 and _sel_alg.helper_4way %}{% set _eng_info = _eng_info ~ ' · 4-way: ' ~ _sel_alg.helper_4way %}{% endif %}
+  <div class="alg-current">
+    <div class="alg-current-head">
+      <span class="alg-current-name">{{ _sel_alg.code }}</span>
+      {% if _eng_info %}<span class="info-dot" tabindex="0" role="button" aria-label="About {{ _sel_alg.code }}"
+            data-info="{{ _sel_alg.code }} — {{ _eng_info }}">i</span>{% endif %}
+    </div>
+    {% if _sel_alg.params %}
+    <div class="alg-params">
+      {% for p in _sel_alg.params %}{{ alg_param_cell(_sel_alg.code, p, loop.first) }}{% endfor %}
+      {# FORMANT's coverage readout, in
+         the bay with the ORDER control that causes it. It rides INSIDE the
+         params grid, spanning the full row, because the bay is a fixed height
+         and FORMANT declares one param: rows 2-3 are already reserve, so this
+         costs the panel no height and cannot resize it. Rendered as the SHELL
+         (`pending`) — the analysis runs in the shell's own `load` fetch, so no
+         page render pays for it. Keyed on the engine, not on a literal: only
+         FORMANT has an LSF conversion to fail. #}
+      {% if _sel_alg.code == 'FMT' %}
+        {# The three flags are set EXPLICITLY. An include inherits the page
+           context, where `pending` is undefined and therefore falsy — which
+           would render the neutral state and never fire the fetch, a readout
+           that is permanently "no source". (Falsified: it did exactly that.) #}
+        {% with pending = True, cov = None, oob = False %}
+          {% include '_formant_coverage.html' %}
+        {% endwith %}
+      {% endif %}
+    </div>
+    {% else %}
+    {# An engine with no params still gets the bay. Without this
+       the panel would shrink for that engine, which is the exact resizing the
+       fixed bay exists to stop. (Every registered engine has at least one
+       param today; this is the guarantee, not a live case.) #}
+    <div class="alg-params"></div>
+    {% endif %}
+    {# The bay caption. Every part is DERIVED: the code from the
+       bank row, the count from its own param list, the family from
+       state.stft_domain_codes — the same source of truth the chip tint reads,
+       never a literal. Restating a registry as a literal is how five retired
+       engines shipped as blank picker chips for three commits. #}
+    {% set _np = _sel_alg.params|length %}
+    {# "different engines space the discrepancy
+       (due to params vs param // length) differently. some offset to the left
+       others to the right. preference: no offset or movement at all."
+       It was one text node, so every field's x depended on the width of the
+       fields before it: STFT is 4 characters where the rest are 3, and
+       "1 PARAM" is one narrower than "2 PARAMS". Switching engines therefore
+       slid the separators around. Three cells with fixed widths pin each
+       field's left edge, so only the CHARACTERS change. Still derived —
+       nothing here is a literal. #}
+    <div class="alg-bay-caption">
+      <span class="bay-code">{{ _sel_alg.code }}</span>
+      <span class="bay-count">{{ _np }} param{{ 's' if _np != 1 }}</span>
+      <span class="bay-family">
+      {%- if _sel_alg.code in state.stft_domain_codes -%}
+        shared FFT grid
+      {%- else -%}
+        builds its own representation
+      {%- endif -%}
+      </span></div>
+  </div>
+  {% endif %}
+
+</div>

@@ -1,0 +1,39 @@
+{# ──────────────────────────────────────────────────────────
+   effects.html · Effects is NOT a navigable
+   page any more. The whole FX UI lives inline in workspace col 4
+   (_fx_inline.html). This route survives only as a no-JS fallback and
+   for direct-URL / deep-link access; it composes the SAME partials, so
+   there is one source of truth. Reached via GET /effects?active=<slot>.
+─────────────────────────────────────────────────────────── #}
+{% extends 'base.html' %}
+
+{% block title %}Effects — TRANSMUTATION{% endblock %}
+
+{% block workspace %}
+<div class="tabpanel is-active" data-tab="effects">
+  {# Owner redesign 2026-07-15 — _fx_inline is now the chain + editor
+     column pair only; the Effect Output card (ex-Master) moved to the
+     workflow column's output slot on the morph workspace, so this
+     fallback includes it directly again (single render — no duplicate
+     id="master-panel" anywhere on this page). #}
+  {% include '_action_rail.html' %}
+  {% include '_fx_inline.html' %}
+  <div class="col">
+    {# _master_panel is a borderless STRIP now (it lives inside
+       the studio's one output card). On this page there is no such card, so
+       wrap the strip to give it one; otherwise the controls sit loose on the
+       page background.
+
+       ⚠ Keep the standalone effects page as a fallback.
+       The measurement behind this: the chain
+       row's `href` is url_for('effects', active=slot_id) (_fx_chain.html:41),
+       eight `redirect(request.referrer or url_for('effects'))` sites in
+       ui_routes.py need the endpoint to exist or they raise BuildError, and
+       five test modules GET this page. The wrapper below is permanent, not a
+       holding pattern. #}
+    <div class="panel effects-stage2-card">
+      {% include '_master_panel.html' %}
+    </div>
+  </div>
+</div>
+{% endblock %}

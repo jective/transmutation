@@ -1,0 +1,57 @@
+{# ──────────────────────────────────────────────────────────
+   _wizard_step_batch_3.html · Curves.
+   The user picks the morph curves; every included pair renders once
+   per curve with its recommended engine. Length rides the shared
+   /set/globals value.
+─────────────────────────────────────────────────────────── #}
+{% set _batch = state.wizard.batch|default({}) %}
+{% set _envs = _batch.envs|default([]) %}
+{% set _live = (_batch.pairs|default([])) | rejectattr('excluded') | list | length %}
+<div class="wiz-step-body">
+  <div class="wiz-hero">Pick the curves.</div>
+  <p class="wiz-lead">Each curve is one pass over every pair — how much of the
+    second sound you hear over time.</p>
+
+  <form method="post" hx-push-url="false" action="{{ url_for('batch_passes') }}">
+    <div class="wiz-card-grid">
+      {% for key, nm, blurb in [
+           ('ramp_up', 'Ramp',    'A steady sweep from the first sound to the second.'),
+           ('swell',   'Swell',   'Holds near the middle, then rises into the second sound.'),
+           ('plateau', 'Plateau', 'Rises to a held 50/50 fusion, then resolves to the second.'),
+           ('decay',   'Decay',   'Falls back toward the first sound — a morph that retreats.')] %}
+      <label class="wiz-card wiz-curve-card{% if key in _envs %} is-selected{% endif %}">
+        <input type="checkbox" name="envs" value="{{ key }}"
+               {% if key in _envs %}checked{% endif %}
+               class="hidden-input" onchange="this.form.requestSubmit()">
+        <span class="wiz-card-title">{{ nm }}</span>
+        <span class="wiz-card-blurb">{{ blurb }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </form>
+
+  {% if _batch.error %}
+  <div class="rail-warning"><span class="icon">⚠</span><span>{{ _batch.error }}</span></div>
+  {% endif %}
+
+  <div class="wiz-inline-action">
+    {# Posts to the BATCH's own length route,
+       not the studio's /set/globals. Sending it to set_globals rewrote every
+       active source's trim window, invalidated the studio's stage-1 render and
+       latched length_user_set, from a control that reads as batch-local and sits
+       under step-4 copy promising the session is untouched. #}
+    <form method="post" hx-push-url="false" action="{{ url_for('batch_set_length') }}" class="contents-form">
+      <label class="grp"><span class="lbl">LENGTH</span>
+        <input class="num-input" type="number" name="length"
+               value="{{ '%.1f' % _batch.length }}" min="0.5" max="30" step="0.5"
+               onchange="this.form.requestSubmit()">
+      </label>
+    </form>
+    <span class="wiz-hint-text">seconds per render · batch only</span>
+  </div>
+
+  <p class="wiz-hint-text batch-math">{{ _live }} pair{{ 's' if _live != 1 }} ×
+    {{ _envs|length }} curve{{ 's' if _envs|length != 1 }} =
+    <b>{{ _live * _envs|length }} render{{ 's' if _live * _envs|length != 1 }}</b>
+    · engines come from each pair's recommendation</p>
+</div>

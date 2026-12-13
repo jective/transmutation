@@ -1,0 +1,793 @@
+{# ──────────────────────────────────────────────────────────
+   morph.html · the Morph tab
+   Required context:
+     state.{quality, fft, overlap, length, channels,
+            sources (list), algorithms (list),
+            preprocess, modmatrix_open, active_params, ...}
+     engine.{direction, amp, bias, mode, curve_nodes,
+             transient_aware, transient_strength, transient_protect}
+     stage1.{ready, elapsed, length, output_waveform, peak, rms, rate}
+─────────────────────────────────────────────────────────── #}
+{% extends 'base.html' %}
+{# with context — panel_head reads `coach` for the step pucks #}
+{% from '_macros.html' import panel_head, slider, num with context %}
+
+{% block title %}Morph — TRANSMUTATION{% endblock %}
+
+{% block workspace %}
+<div class="tabpanel is-active" data-tab="morph">
+
+  {# ── Col 1 · Sources + Pre-process ─────────────────── #}
+  <div class="col sources-col">
+    <div class="panel panel-fill">
+      {# The per-source controls are explained HERE rather than on the cards
+         themselves: the card is a tight grid whose geometry cost six passes
+         on 2026-08-11, and every row of it is pinned by tests. A panel-level
+         dot says the same things without touching that layout. #}
+      {{ panel_head('01', 'Sources', 'drop audio · pitch ƒ · reverse', step='sources',
+         info='Drop a file on any slot — WAV, AIFF, FLAC, MP3 or OGG. What matters most here is WHEN each control acts: the trim handles and GAIN run before the morph, so they change what the engine analyses and what every envelope follower measures, while PITCH, REVERSE and the ADSR run after it and shape the result. ADSR times are seconds of source time played 1:1 — a 0.4 s attack takes 0.4 s whatever the render length. Each card\'s play button previews that source on its own.',
+         info_href=url_for('guide') ~ '#3-sources') }}
+      <div class="panel-body flush panel-body-fill-clip">
+        {% for source in state.sources %}
+          {% include '_source_card.html' %}
+        {% endfor %}
+      </div>
+      {# Analyze Sources + Level Match (2026-06-19) — slim footer below the
+         source cards (kept out of _source_card.html to avoid the card-layout
+         iteration tax). #}
+      {% include '_source_tools.html' %}
+    </div>
+    {# Analyze Sources readout docks under the source
+       column (moved here from col 2 per the studio column map). #}
+    {% include '_source_analysis_panel.html' %}
+  </div>
+
+  {# ── Col 2 · Algorithms + Modulation matrix ────────── #}
+  <div class="col morph-col">
+    <div class="panel panel-fill">
+      {# Panel 03 is a single-algorithm picker (STFT default since 2026-10-25). The
+         IN-DOMAIN / COHERENT toggles that once rode this head only meant
+         anything while two or more engines blended; they went with the
+         Advanced ▸ Blend disclosure itself (2026-08-01). The Lab
+         drawer went 2026-08-02 — its grouping is now a chip tint, and this
+         info dot is where it is explained (owner call). #}
+      {{ panel_head('03', 'Algorithms', 'one engine · STFT default', step='algorithm',
+         info='Pick ONE engine to morph A→B; STFT, the phase-vocoder blend, is the default. The tint is the distinction that matters: the plain chips morph frame by frame on a shared FFT grid, while the TINTED ones — NMF, GRN, PAR — build their own representation first, so they move or substitute energy instead of averaging two spectra together. That makes them the least crossfade-like engines here, and usually the more transformative pick.',
+         info_href=url_for('guide') ~ '#4-the-eight-engines') }}
+      {# The partial wraps #algorithms-panel-body so the picker
+         (set_algorithm) can hx-swap it on change. #}
+      {% include '_algorithms_panel.html' %}
+    </div>
+
+    {# Engine panel moves here from the old col 3 #}
+    <div class="panel engine panel-fill" data-mode="{{ engine.mode }}">
+      {# RENDER MODE (4-WAY | 2×2-WAY) — moved into the panel head 2026-08-14
+         (owner ruling), out of the .engine-modes strip below.
+
+         It is a Morph Engine setting and it reads as one here: TRUE 4-WAY
+         renders all four corners in one pass, 2×2-WAY is the historical
+         cascade. 4-way only, because there is no such choice with two sources.
+
+         It also relieves the row. Measured: .engine-modes needed 995 px in
+         844 px, and this seg is 129 px + a 12 px gap. That 141 px is what was
+         pushing DISABLE AUTOMATION 138 px past the panel's clipped edge, where
+         it rendered at zero visible width and could not be clicked. The same
+         over-capacity is what squeezed the old preset chip row down to 93 px
+         and stacked it five deep — i.e. this row has been over budget the
+         whole time, and the preset menu only changed which control paid.
+
+         Its own <form>: `extra` lands inside `.panel-head`, and this seg's
+         two buttons are submits. Same name/value/action as before, so
+         set_engine sees no change in what is posted, only in where from.
+
+         A block `{% set %}` rather than an inline string — `extra` renders
+         with `|safe`, and a multi-line form squeezed into a macro argument
+         stops being reviewable.
+
+         `_x4` / `_cascade_off` / `_why4` are hoisted ABOVE this rather than
+         recomputed, because the PAIR and per-pass routing forms still in
+         .engine-modes read the same three values. Two copies of "is the
+         cascade off" is how the seg and the controls it disables come to
+         disagree. #}
+      {% set _x4 = engine.xy_render_mode or 'true4' %}
+      {% set _cascade_off = (_x4 == 'true4') %}
+      {% set _why4 = 'TRUE 4-WAY renders all four corners in one pass with the engine picked above — pair controls do not apply. Switch to 2×2-WAY to use them.' %}
+      {# Rendered in BOTH modes, hidden with `visibility` in 2-way rather than
+         gated with `{% if %}`. Removing it made the head 22.2 px in 2-way and
+         25.3 px in 4-way, because the seg is taller than the hint beside it —
+         i.e. exactly the header-height jump reported today, reintroduced at
+         3.1 px by the control that was meant to help. Reserving the box costs
+         96 px of a head that has 430 px spare, keeps ONE height in both modes
+         with no magic number to maintain, and still takes the buttons out of
+         the tab order and the a11y tree where they have no meaning. #}
+      {% set _render_mode_seg %}
+      <form class="render-mode-form {% if state.channels != 4 %}is-na{% endif %}"
+            method="post" hx-push-url="false"
+            action="{{ url_for('set_engine') }}">
+        <div class="seg" role="group" aria-label="4-way render mode">
+          <button type="submit" name="xy_render_mode" value="true4"
+                  class="opt {% if _x4 == 'true4' %}is-active{% endif %}"
+                  aria-pressed="{{ 'true' if _x4 == 'true4' else 'false' }}"
+                  title="Render all four corners in ONE simultaneous pass with the engine picked above. No pairing order, no re-vocoded intermediate, and every pad corner costs a single analysis/resynthesis. Available on {{ true_4way_roster() }}.">4-WAY</button>
+          <button type="submit" name="xy_render_mode" value="cascade"
+                  class="opt {% if _x4 == 'cascade' %}is-active{% endif %}"
+                  aria-pressed="{{ 'true' if _x4 == 'cascade' else 'false' }}"
+                  title="The cascade: morph A·B and C·D first, then morph those two results. The engine's character is applied twice, corners pass through two rounds of analysis/resynthesis, and per-pass routing plus Onset-Align become available.">2×2-WAY</button>
+        </div>
+      </form>
+      {% endset %}
+      {{ panel_head('05', 'Morph Engine', 'click=add · right-click=delete · drag=move · scroll=tension', step='shape',
+         extra=_render_mode_seg,
+         info='Where the morph travels over time. In 2-way this is a curve from A at the bottom to B at the top, read left to right across the render: flat at the top means the whole render sits on B, a diagonal sweeps steadily across. In 4-way it becomes an XY pad with a source at each corner. The presets above are starting points, not modes — drag any of them afterwards, using the gestures named beside this panel. The curve is also a modulation target, so an LFO or an envelope can drive the morph position on top of what you draw.',
+         info_href=url_for('guide') ~ '#the-studio') }}
+
+      <div class="engine-modes">
+        {# Seg control retired. Engine mode is now
+           channel-coupled: 2-way exposes only the MSEG editor, 4-way
+           exposes only the XY pad. set_globals auto-flips engine.mode
+           on the channel transition so the user never sees a hidden
+           panel. The set_engine_mode route is still registered for
+           back-compat callers but no UI element posts to it. #}
+        {# Restore the XY pad record control that was
+           lost in the v0.99 UI port. Pure JS: app_v2.js binds a click
+           handler keyed off `#btn-xy-rec`, runs a RAF loop for the
+           current `state.length` seconds capturing pad_x/pad_y, then
+           POSTs two MSEG arrays to /set/xy/envelopes. Visible only
+           when 4-way mode is active (the recording feeds the 4-way
+           XY morph engine path). The is-on class flips during
+           recording for visual feedback. #}
+        {% if state.channels == 4 %}
+        <button type="button" id="btn-xy-rec" class="chip rec-chip"
+                title="Record XY pad motion for the global render length, then edit as MSEGs"
+                data-rec-endpoint="{{ url_for('set_xy_envelopes') }}"
+                data-automation-endpoint="{{ url_for('set_xy_automation') }}"
+                data-length="{{ '%.3f' % state.length }}">
+          <span class="led" id="btn-xy-rec-led"></span>
+          <span id="btn-xy-rec-label">REC</span>
+        </button>
+        {# 4-way render mode (2026-08-03) LIVES IN THE PANEL HEAD as of
+           2026-08-14 — see the `_render_mode_seg` block above the panel_head
+           call, which also carries the measurement of why it left this row.
+           `_x4` / `_cascade_off` / `_why4` are set there too, above the head,
+           so the controls below still read them; they are deliberately NOT
+           recomputed here.
+
+           It still governs everything below it: TRUE 4-WAY renders all four
+           corners in ONE simultaneous pass using the engine picked above, so
+           PAIR and the three per-pass routes are cascade-only controls and are
+           greyed out under it. #}
+        {# 4-way corner pairing — which two pairs morph first, then between.
+           'xy' = morph A·B and C·D along X, then those two along Y. 'yx' =
+           morph A·C and B·D along Y, then along X. Morphing is non-commutative,
+           so the order changes the sound — but ONLY in the cascade: a
+           simultaneous pass has no pairing order to be non-commutative about,
+           so the control is disabled under TRUE 4-WAY. #}
+        <form class="xy-automation-form {% if _cascade_off %}is-disabled{% endif %}"
+              method="post" hx-push-url="false" action="{{ url_for('set_engine') }}"
+              {% if _cascade_off %}title="{{ _why4 }}"{% endif %}>
+          <input type="hidden" name="xy_pairing"
+                 value="{{ 'yx' if engine.xy_pairing == 'xy' else 'xy' }}">
+          <button type="submit" class="chip ghost sm"
+                  {% if _cascade_off %}disabled{% endif %}
+                  title="{% if _cascade_off %}{{ _why4 }}{% else %}4-way pairing order: which two corner pairs morph first, then morph between them. Morphing is non-commutative, so the order changes the result. Click to switch.{% endif %}">
+            PAIR: {{ 'AB·CD ▸ Y' if engine.xy_pairing == 'xy' else 'AC·BD ▸ X' }}
+          </button>
+        </form>
+        {# Per-pass 4-way routing (owner-approved 2026-07-30). The 4-way
+           morph is three pair morphs; each select routes one pass to a
+           specific engine. GLOBAL = the shared dispatch (the picked engine,
+           or Advanced ▸ Blend when active) — the pre-routing behaviour.
+           Labels follow the pairing so each select names the corners it
+           governs. Full-form post to /set/engine on any change; the page
+           re-render keeps labels in sync when PAIR flips. #}
+        {% set _p1 = engine.xy_alg_pass1 or 'global' %}
+        {% set _p2 = engine.xy_alg_pass2 or 'global' %}
+        {% set _pf = engine.xy_alg_final or 'global' %}
+        <form class="xy-routing-form {% if _cascade_off %}is-disabled{% endif %}"
+              method="post" hx-push-url="false"
+              action="{{ url_for('set_engine') }}"
+              title="{% if _cascade_off %}{{ _why4 }}{% else %}Route each of the three 4-way passes to its own engine. GLOBAL keeps the engine picked above. The final pass morphs the two intermediate renders — analysis-heavy engines hear vocoded material there, not sources.{% endif %}">
+          {% for key, val, lab_xy, lab_yx in [
+               ('xy_alg_pass1', _p1, 'A·B', 'A·C'),
+               ('xy_alg_pass2', _p2, 'C·D', 'B·D'),
+               ('xy_alg_final', _pf, '▸Y',  '▸X')] %}
+            <label class="xy-route">
+              <span class="xy-route-lab">{{ lab_xy if engine.xy_pairing == 'xy' else lab_yx }}</span>
+              <select class="input xy-route-select" name="{{ key }}"
+                      {% if _cascade_off %}disabled{% endif %}
+                      onchange="this.form.requestSubmit()">
+                <option value="global" {% if val == 'global' %}selected{% endif %}>GLOBAL</option>
+                {% for a in state.algorithms %}
+                  <option value="{{ a.engine_key }}"
+                          {% if val == a.engine_key %}selected{% endif %}>{{ a.code }}</option>
+                {% endfor %}
+              </select>
+            </label>
+          {% endfor %}
+        </form>
+        {# Two-state automation toggle. Once a recording
+           exists (xy_envelopes populated on both axes), let the user
+           A/B between recorded motion and the static pad position.
+           Old single-state UI ("CLEAR AUTOMATION", only shown when
+           automation was on) was a dead-end: once clicked it
+           disappeared with no path to re-enable. Now we keep the
+           toggle visible whenever envelopes exist, mirroring the
+           pair-editor's own visibility gate (both axes non-empty). #}
+        {# Path presets — the 4-way counterpart to the 2-way envelope presets
+           below (owner 2026-08-13: "4way has none"). Until this, every
+           four-corner move had to be performed by hand on the pad with the
+           mouse and could not be reproduced between renders.
+
+           The geometry is in engine/xy_paths.py, in NORMALISED time, so these
+           scale with render length for free. Applying one turns automation ON
+           — a path you cannot hear is not a preset — and the route pushes undo,
+           so a mis-click is one ⌘Z away from whatever you had recorded.
+
+           OWNER RULING 2026-08-14 — a MENU, not a chip row: "your 4way presets
+           stack vertically vs the 2way stacking horizontally". Measured in the
+           running app, the chip row put .engine-modes at 121 px against the
+           menu's 29 px, with the seven chips stacked FIVE deep — the owner's
+           "vertically" was literal, not an approximation.
+
+           Not an overflow. .engine-modes is `nowrap`; .mseg-presets inside it
+           was shrinkable, so the 224 px routing form and the two automation
+           toggles claimed the width first and left it 93 px — less than
+           "Spiral out ×2" needs on its own — whereupon its `flex-wrap: wrap`
+           turned the squeeze into a stack. The fix is therefore flex-shrink: 0
+           on the menu (app.css), not the dropdown per se: a shrinkable select
+           would be squeezed identically and merely clip its placeholder
+           instead. See the .preset-menu block for the full measurement.
+
+           The 2-way row below becomes the same control under the same ruling.
+           It still fit — there is no routing form in 2-way to compete with —
+           so that half is about the two modes not disagreeing about shape.
+
+           THE MENU SHOWS WHICH PATH IS LOADED. It first shipped clearing
+           itself after every pick, on the reasoning that the nodes stay
+           editable so a stale name would lie. Owner overruled it the same day
+           — "i pick 'hold' preset in 2 way [and] the menu shows 'curve' when
+           its a flat line" — and the overrule is right: the menu was refusing
+           to state a fact that was true at the moment it refused.
+
+           The lie it was avoiding is real, though, so it is now prevented
+           rather than dodged, in two places that cannot disagree because
+           neither stores anything:
+             · server — `active_xy_preset()` compares the recorded envelopes
+               against XY_PATH_PRESETS on every full render;
+             · client — app_v2.js clears the menu from `_xyPairPush()`, the one
+               function every lane edit commits through.
+           Drag a node and the menu drops back to PATH…, because the path is no
+           longer that path.
+
+           ⚠ The KEYS here are pinned against XY_PATH_PRESETS by
+           tests/test_xy_path_presets_2026_08_13.py. Labels are inline for the
+           same reason the 2-way menu below has them inline: an option label is
+           a piece of UI copy, and routing it through build_context to save
+           eight strings buys nothing. Adding a path to the module without
+           adding an option here fails that test. #}
+        {% set _xy_active = active_xy_preset(engine.xy_envelopes) %}
+        <form class="preset-menu" method="post" hx-push-url="false"
+              action="{{ url_for('set_xy_preset') }}"
+              hx-target="#engine-canvas" hx-swap="innerHTML">
+          <select class="input preset-select" name="name"
+                  aria-label="Pad path presets"
+                  onchange="this.form.requestSubmit()">
+            <option value="" {% if not _xy_active %}selected{% endif %} disabled>PATH…</option>
+          {% for key, label, tip in [
+               ('abdc',         'A▸B▸D▸C',  'Equal time per leg, holding on each corner and slowing through the 40-60% blend'),
+               ('z',            'Z',        'A▸B▸C▸D — across the top, diagonally back, across the bottom'),
+               ('n',            'N',        'A▸C▸B▸D — down the left edge, diagonally up, down the right edge'),
+               ('spiral_in',    'Spiral in', 'A▸B▸D▸C once, closing on the centre; rests on the 4-way blend for the last 5%'),
+               ('spiral_in_2',  'Spiral in ×2', 'Two laps before closing on the centre; rests there for the last 5%'),
+               ('spiral_out',   'Spiral out', 'Starts on the 4-way blend, opens out to corner A over one lap'),
+               ('spiral_out_2', 'Spiral out ×2', 'Starts on the 4-way blend, opens out over two laps')
+             ] %}
+            <option value="{{ key }}" title="{{ tip }}"
+                    {% if key == _xy_active %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+          </select>
+        </form>
+        {# Always-present wrapper so /set/xy/preset can OOB-swap this control:
+           its body is conditional and renders nothing before automation is
+           armed, and htmx cannot swap into an element that is not there.
+           `display: contents` keeps the span out of .engine-modes' flex
+           layout — an extra flex child in THIS row is what caused today's
+           other bug. #}
+        <span id="xy-automation-slot" class="contents-slot">
+          {% include '_engine_xy_automation.html' %}
+        </span>
+        {% else %}
+        {# Envelope presets — set the MSEG morph curve. 2-way only (4-way
+           uses the XY pad). Replace-on-pick; nodes stay drag/scroll-editable
+           afterwards. hx-swaps the re-rendered #engine-canvas.
+
+           OWNER RULING 2026-08-14 — a MENU, matching the 4-way path menu above.
+           Eight chips still fit on one line here, because 2-way has no routing
+           form competing for the width; the stacking the owner reported was
+           4-way only. So this half of the ruling is about the two modes not
+           disagreeing about the SHAPE of a control when you switch between
+           them — and about a row that had already grown from five chips to
+           eight in a single commit and would keep growing. See the 4-way block
+           above for the measurement, and for why the menu HOLDS its selection
+           rather than clearing after each pick (owner ruling, same day).
+
+           `active_mseg_preset()` derives which option is selected by comparing
+           the live curve to _MSEG_PRESETS; app_v2.js clears it from
+           `_pushMsegSegments()`, the single function all six node-edit paths
+           commit through. Nothing stores an "active preset" name.
+
+           The placeholder is doing a job the chips used to do for free. Owner
+           2026-07-25 removed the "ENV" caption because it "labelled nothing the
+           buttons didn't already say" — true of a visible row, false of a
+           collapsed one, so CURVE… is the caption coming back inside the
+           control that now needs it. #}
+        {% set _mseg_active = active_mseg_preset(engine.mseg.segments if engine.mseg else None) %}
+        <form class="preset-menu" method="post" hx-push-url="false"
+              action="{{ url_for('set_mseg_preset') }}"
+              hx-target="#engine-canvas" hx-swap="innerHTML">
+          <select class="input preset-select" name="name"
+                  aria-label="Envelope presets"
+                  onchange="this.form.requestSubmit()">
+            <option value="" {% if not _mseg_active %}selected{% endif %} disabled>CURVE…</option>
+          {% for key, label, tip in [
+               ('ramp_up', 'Ramp ↗', 'Linear A→B sweep'),
+               ('ramp_dn', 'Ramp ↘', 'Linear B→A sweep'),
+               ('swell',   'Swell ↗', 'Ease-in rise (slow, then up to B)'),
+               ('decay',   'Decay ↘', 'Ease-in fall (slow, then down to A)'),
+               ('hold',    'Hold —',  'Hold at 50/50'),
+               ('s1',      'S 1',     'Vertical bend — fast out of A, loiters in the blend, fast into B'),
+               ('s2',      'S 2',     'Horizontal bend — holds near each source, crosses the blend quickly'),
+               ('narrow',  'Narrow',  'Linear sweep confined to the middle third — neither source ever wins'),
+               ('dwell',   'Dwell',   'Eases out of A, holds at the 50/50 setting for 45% of the render, eases into B. How much B the 50/50 setting sounds like depends on the pair')
+             ] %}
+            <option value="{{ key }}" title="{{ tip }}"
+                    {% if key == _mseg_active %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+          </select>
+        </form>
+        {# Owner 2026-07-25 — no REC control in 2-way. It only ever captures
+           XY pad motion (4-way), so in 2-way it was a permanently dead
+           affordance taking the row width that "Hold —" needs. #}
+        {% endif %}
+      </div>
+
+      <div class="engine-canvas"
+           id="engine-canvas"
+           data-mseg-endpoint="{{ url_for('set_mseg_segments') }}">
+        {# Inner content extracted to _engine_canvas.html so the envelope
+           preset route (set_mseg_preset) can re-render the curve + nodes
+           via an hx-swap into #engine-canvas innerHTML. #}
+        {% include '_engine_canvas.html' %}
+      </div>
+
+      {# Recorded XY pad envelopes (4-way mode only).
+         Renders two stacked MSEG editors below the main engine canvas
+         when xy_envelopes have been recorded. The template gates its
+         own visibility on `engine.xy_envelopes.x` being non-empty, so
+         this include is safe to leave unconditionally placed. #}
+      {# ⚠ The wrapper is load-bearing, not tidiness. Owner report 2026-08-14:
+         "4 way presets dont show in the xy automation lanes unless i switch to
+         2 way and back."
+
+         set_xy_preset answers with the #engine-canvas fragment, and the lanes
+         are that fragment's SIBLING, so they were never in the swap. The
+         obvious repair — an out-of-band swap of #xy-pair-edit — cannot work on
+         its own, because _engine_xy_pair.html renders literally nothing until
+         both axes hold envelopes. On the first path applied to a fresh session
+         there is no #xy-pair-edit in the document for htmx to find, which is
+         precisely the case the owner hit. Switching 2↔4-way "fixed" it only
+         because that is a full page render.
+
+         So the OOB target is this always-present wrapper and not the thing it
+         wraps. `display: contents` keeps it out of the layout entirely — the
+         lanes stay direct children of the panel for flex/grid purposes, which
+         matters here for the same reason it mattered in .engine-modes today. #}
+      {% if state.channels == 4 %}
+      <div id="xy-pair-slot" class="contents-slot">
+        {% include '_engine_xy_pair.html' %}
+      </div>
+      {% endif %}
+
+      {% set _slots = state.source_slots or [] %}
+      {% set _s0 = _slots[0] if (_slots|length > 0 and _slots[0]) else 'A' %}
+      {% set _s1 = _slots[1] if (_slots|length > 1 and _slots[1]) else 'B' %}
+      {% set _cf_dis = state.channels != 2 %}
+      {# Four functions, four fold groups. `is-on` drives
+         disclosure; the chevron is the same [data-foldable] pattern the
+         source cards use, so app_v2.js persists a manual override and
+         re-applies it after every HTMX swap. AGC and Freq Follow are
+         2-way only: in 4-way they read as off and stay folded, which is
+         also what keeps the 4-way cluster from shifting columns. #}
+      {# Why these are greyed out was carried ONLY by
+         title="2-way only", which never appears on touch, is not focusable
+         in most browsers so keyboard users cannot read it, is announced
+         inconsistently, and vanishes on a timer. The titles stay (they are
+         still the fastest path for a mouse user); each affected function
+         now also carries an info dot, which is focusable, tappable and
+         readable. #}
+      {% set _2way_info = 'Available in 2-way morphs only. Switch the mode from 4-WAY to 2-WAY in the top bar to use it.' %}
+      {# Owner request 2026-08-11: these four had an info-dot ONLY when
+         disabled, explaining why they were off — so in 2-way, where they
+         actually work, nothing said what they DO. Prose set here rather than
+         inline so the dot markup below stays one line each, and so the
+         2-way-only sentence is appended from ONE place.
+
+         Each description is written from the mechanism, not from the label:
+         AGC is morph.py::_agc_balance, Transient Aware is
+         transients.py::transient_envelope, Onset Align is the shared onset
+         warp in morph.py. Read those before editing this. #}
+      {% set _agc_info = 'Pulls both sources toward their shared average loudness while the render runs, weighted by the morph curve so the correction is strongest around the 50/50 point. The ceiling caps how far it will move anything; Atk and Rel are its ballistics. Different from LEVEL MATCH, which works out one static gain, writes it into the source cards and stops.' %}
+      {% set _ta_info  = 'Edits the morph curve itself. Near a transient in A it pulls the blend back toward A, near one in B toward B, so attacks keep their own character instead of being smeared across the middle of the morph. Strength is how hard it snaps; Protect is the half-width of the window it holds around each onset, in ms.' %}
+      {% set _oa_info  = 'Time-warps the follower so its attacks land on the leader\'s. Leader picks whose timing stays put — the other side stretches to meet it. Amount scales how far the warp goes. This is the one function here that works in 4-way too: it acts on the time axis rather than on the morph curve, so it needs no notion of a single A-to-B blend.' %}
+      {% set _ff_info  = 'Reshapes one source toward the other before the morph starts, so they meet on common ground. Tone matches broad spectral balance; Pitch Center and Pitch F0 move the pitch itself; the combined modes do both. It measures the sources before pitch, reverse and ADSR are applied, so what it reads is the natural material.' %}
+      {% set _agc_on = (state.preprocess.agc != 'off') and not _cf_dis %}
+      {% set _ff_on  = (state.preprocess.conform_mode != 'off') and not _cf_dis %}
+      {% set _ld     = engine.onset_align_leader or 'a' %}
+      {# Owner ruling 2026-08-15: "agc onset align and freq follow etc are all
+         greyed out in 4way anyway so they may aswell disappear in 4way." The
+         three 2-way-only functions now HIDE in 4-way (`.is-2way-only`, see
+         app.css) instead of sitting greyed, and the cluster drops to a smaller
+         measured reserve. This supersedes the 2026-08-11 decision to keep them
+         visible-but-disabled with an explaining info dot — that was about
+         making "why is this off" readable, and a control that is not there at
+         all needs no explanation.
+
+         ⚠ `is-disabled` is NOT applied in 4-way any more, and that is the
+         point rather than an oversight. It greyed the WHOLE cluster, including
+         Onset Align — which is the one function here that genuinely works in
+         4-way (see `_oa_info` above, and its A/B/C/D leader seg below). Greying
+         a live control is what made it read as dead. With the three real
+         2-way-only functions hidden, nothing left in this cluster is disabled,
+         so nothing may be greyed.
+
+         WHY IT MATTERS BEYOND TIDINESS: this column is a set of declared fixed
+         reserves that CLIP rather than reflow (see `.panel.engine` in app.css).
+         The XY automation lanes joined it later at 151px without the budget
+         being re-derived, so a 4-way render with a path applied ran 155px over
+         and the surplus was clipped. An `overflow: hidden` box is still
+         SCROLLABLE, so focusing any control in the clipped tail scrolled the
+         panel and carried the card's whole header out of view, with no
+         scrollbar and no way back. Hiding the three reclaims 145px of that
+         155px deficit. Measured, owner-reported 2026-08-15. #}
+      <div class="pair-cluster {% if _cf_dis %}is-4way{% endif %}">
+
+        {# ── AGC · 2-way only ─────────────────────────────────── #}
+        {# `is-2way-only` is the marker the 4-way hide reads. Declared HERE, on
+           the function itself, rather than as a list of three selectors in the
+           stylesheet — the fact "this one is 2-way only" belongs beside the
+           thing it describes, and a list in CSS is a second copy that goes
+           stale the first time a function is added. #}
+        <div class="fn is-2way-only {% if _agc_on %}is-on{% endif %}" data-tint="1">
+          <div class="fn-head">
+            <span class="fn-name">AGC</span>
+            <span class="info-dot" tabindex="0" role="button"
+                  aria-label="About AGC" aria-expanded="false"
+                  data-info="{{ _agc_info }}{% if _cf_dis %} {{ _2way_info }}{% endif %}">i</span>
+            <form method="post" hx-push-url="false" action="{{ url_for('set_preprocess') }}"
+                  class="{% if _cf_dis %}is-disabled{% endif %}" {% if _cf_dis %}title="2-way only"{% endif %}>
+              <div class="seg {% if _cf_dis %}is-disabled{% endif %}">
+                {% for v, label in [('off','OFF'),('3dB','±3 dB'),('6dB','±6 dB')] %}
+                  <button type="submit" name="agc" value="{{ v }}"
+                          class="opt {% if state.preprocess.agc == v %}is-active{% endif %}"
+                          {% if _cf_dis %}disabled title="2-way only"{% endif %}>{{ label }}</button>
+                {% endfor %}
+              </div>
+            </form>
+            <span class="fn-push fn-on-only">
+              <label class="agc-tim" {% if _cf_dis %}title="2-way only"{% endif %}>
+                <span class="lbl">Atk</span>{{ num('agc_atk', state.preprocess.agc_atk, 'compact', '1', disabled=_cf_dis) }}<span class="unit">ms</span></label>
+              <label class="agc-tim" {% if _cf_dis %}title="2-way only"{% endif %}>
+                <span class="lbl">Rel</span>{{ num('agc_rel', state.preprocess.agc_rel, 'compact', '1', disabled=_cf_dis) }}<span class="unit">ms</span></label>
+            </span>
+            <span class="fn-sum">bypassed</span>
+            {# Owner report 2026-08-11: "bypassed is misaligned between 2 rows".
+               Measured — AGC's summary ended at x=527.6 while the other three
+               ended at 518.3, because AGC is the ONLY one of the four with no
+               .collapse-chev, so its right-pushed summary ran into the space
+               the chevron occupies everywhere else. The two rows both reading
+               "bypassed" (AGC and Freq Follow) made the 9.3px obvious.
+
+               Fixed by reserving the box rather than by subtracting 9.3px
+               somewhere: this carries the REAL .collapse-chev class, so if the
+               chevron's size ever changes AGC follows automatically. A written
+               number would drift the first time it did. `visibility: hidden`
+               keeps the box while removing it from the a11y tree, and a <span>
+               is out of the tab order to begin with — AGC has no body, so a
+               real chevron would be a control that collapses nothing. #}
+            <span class="collapse-chev is-placeholder" aria-hidden="true">⌄</span>
+          </div>
+          {# AGC has no body: its two parameters ride the head row, exactly
+             as they do today, so the group costs one row in every state. #}
+        </div>
+
+        {# ── TRANSIENT AWARE · 2-way only ─────────────────────── #}
+        <div class="fn is-2way-only {% if engine.transient_aware %}is-on{% endif %}" data-foldable="fn-transient" data-fn-group="engine-fn">
+          <div class="fn-head">
+            <form method="post" hx-push-url="false" action="{{ url_for('set_engine') }}"
+                  class="{% if _cf_dis %}is-disabled{% endif %}" {% if _cf_dis %}title="2-way only"{% endif %}>
+              <button type="submit" name="transient_aware" value="{{ '0' if engine.transient_aware else '1' }}"
+                      class="cbox {% if engine.transient_aware %}is-on{% endif %}{% if _cf_dis %} is-disabled{% endif %}"
+                      {% if _cf_dis %}disabled title="2-way only"{% endif %}>
+                <span class="box"></span>Transient Aware</button>
+            </form>
+            <span class="info-dot" tabindex="0" role="button"
+                  aria-label="About Transient Aware" aria-expanded="false"
+                  data-info="{{ _ta_info }}{% if _cf_dis %} {{ _2way_info }}{% endif %}">i</span>
+            <span class="fn-sum">{{ '%.2f' % engine.transient_strength }} · {{ '%.1f' % engine.transient_protect }}</span>
+            <button type="button" class="collapse-chev" aria-expanded="true"
+                    aria-label="Collapse or expand Transient Aware">⌄</button>
+          </div>
+          <div class="fn-body">
+            {{ slider('transient_strength', engine.transient_strength, 'Strength', min=0, max=1) }}
+            {{ slider('transient_protect',  engine.transient_protect,  'Protect',  min=0, max=200) }}
+          </div>
+        </div>
+
+        {# ── ONSET ALIGN · enabled in BOTH modes ──────────────── #}
+        <div class="fn {% if engine.onset_align %}is-on{% endif %}" data-tint="1" data-foldable="fn-onset" data-fn-group="engine-fn">
+          <div class="fn-head">
+            <form method="post" hx-push-url="false" action="{{ url_for('set_engine') }}"
+                  title="Warp the follower's read position so its attacks line up with the leader's">
+              <button type="submit" name="onset_align" value="{{ '0' if engine.onset_align else '1' }}"
+                      class="cbox {% if engine.onset_align %}is-on{% endif %}">
+                <span class="box"></span>Onset Align</button>
+            </form>
+            {# The only one of the four that never had a dot in any state,
+               because it is never disabled and the old dots existed solely to
+               explain being disabled. #}
+            <span class="info-dot" tabindex="0" role="button"
+                  aria-label="About Onset Align" aria-expanded="false"
+                  data-info="{{ _oa_info }}">i</span>
+            <span class="fn-push fn-on-only">
+              <form method="post" hx-push-url="false" action="{{ url_for('set_engine') }}"
+                    title="Which source's timing leads — its onsets stay put, the other side warps to meet them">
+                <span class="grp">
+                  <span class="lbl">Leader</span>
+                  <div class="seg">
+                    {% if state.channels == 4 %}
+                      {% set _opts = [('a','A'),('b','B'),('c','C'),('d','D')] %}
+                    {% else %}
+                      {% set _opts = [('a', _s0), ('b', _s1)] %}
+                      {% set _ld = 'b' if _ld == 'b' else 'a' %}
+                    {% endif %}
+                    {% for v, label in _opts %}
+                      <button type="submit" name="onset_align_leader" value="{{ v }}"
+                              class="opt {% if _ld == v %}is-active{% endif %}">{{ label }}</button>
+                    {% endfor %}
+                  </div>
+                </span>
+              </form>
+            </span>
+            <span class="fn-sum">leader {{ _ld|upper }} · {{ '%.2f' % engine.onset_align_amount }}</span>
+            <button type="button" class="collapse-chev" aria-expanded="true"
+                    aria-label="Collapse or expand Onset Align">⌄</button>
+          </div>
+          <div class="fn-body">
+            {{ slider('onset_align_amount', engine.onset_align_amount, 'Align Amt', min=0, max=1) }}
+          </div>
+        </div>
+
+        {# ── FREQ FOLLOW · 2-way only · IS #conform-form ──────── #}
+        {# Hoisted out of .fn-body (owner QA 2026-08-09): the HEAD needs the
+           armed state too, and computing it twice is how the two would come
+           to disagree. ARMED = at least one source came back `prematched`,
+           i.e. the analysis ran and WILL be applied at render — a stronger
+           claim than "the button was clicked". #}
+        {% set _cf_states  = state.sources|map(attribute='conform_status')|list %}
+        {% set _cf_armed   = 'prematched' in _cf_states %}
+        {% set _cf_skipped = _cf_states|select('equalto', 'skipped')|list|length %}
+        <form method="post" hx-push-url="false" action="{{ url_for('set_preprocess') }}"
+              class="fn is-2way-only {% if _ff_on %}is-on{% endif %}" id="conform-form"
+              hx-indicator="#conform-form" data-foldable="fn-freq" data-fn-group="engine-fn">
+          <div class="fn-head">
+            <span class="fn-name">Freq Follow</span>
+            <span class="info-dot" tabindex="0" role="button"
+                  aria-label="About Freq Follow" aria-expanded="false"
+                  data-info="{{ _ff_info }}{% if _cf_dis %} {{ _2way_info }}{% endif %}">i</span>
+            <label class="{% if _cf_dis %}is-disabled{% endif %}" {% if _cf_dis %}title="2-way only"{% endif %}>
+              {# This select is Freq Follow's ENABLE control.
+                 `is-on` drives the disclosure, so it has to repaint. It used
+                 to post with hx-swap="none", which _resp answers with a 204
+                 (HX-Request, not HX-Boosted): the mode changed server-side
+                 but nothing re-rendered, so the body stayed folded until
+                 some OTHER boosted control repainted the page. Now it
+                 submits its own form, the same way AGC's seg, Transient's
+                 and Onset Align's checkboxes already do. No submitter, so
+                 conform_prerender / conform_pitch_protect stay out of the
+                 payload — identical to clicking a Ref button. #}
+              <select class="input conform-mode" name="conform_mode"
+                      onchange="this.form.requestSubmit()"
+                      {% if _cf_dis %}disabled title="2-way only"{% endif %}>
+                {% for v, label in [('off','Off'),('tone','Tone'),('pitch','Pitch Center'),('pitch_f0','Pitch F0'),('pitch_tone','Center + Tone'),('pitch_f0_tone','F0 + Tone')] %}
+                  <option value="{{ v }}" {% if state.preprocess.conform_mode == v %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+                {# legacy presets: the route still accepts 'loudness', so a saved
+                   preset must not silently read as "Off". Only rendered when set. #}
+                {% if state.preprocess.conform_mode == 'loudness' %}
+                  <option value="loudness" selected>Loudness (legacy)</option>
+                {% endif %}
+              </select>
+            </label>
+            {# CONFORM | RAW live HERE, beside the mode that owns them (owner
+               QA 2026-08-13). They were the last row of .fn-body, below
+               Protect Source, and the body is tall enough that on a short
+               viewport the owner could not see Protect Source at all —
+               "protect source can drop off the bottom of the UI".
+
+               They replace the `.fn-pending` "inactive" marker that used to
+               sit in this slot. That marker was a response to "nothing
+               notifies the user that a selected mode has not run yet"; the
+               OTHER half of the fix — the `needs-run` beacon on CONFORM itself —
+               now carries that message alone, and carries it better, because
+               the pulse is on the button you have to press and sits next to
+               the selector rather than describing it from one remove.
+
+               ⚠ `.fn-on-only` is display:none when the
+               function is off, exactly as `.fn-push` already is. Nothing
+               moves, because every item to the LEFT of this slot is
+               left-anchored and the cluster to its RIGHT is held against the
+               right edge by an auto margin. Verified by measurement, not by
+               inspection — the head's child boxes are byte-identical off vs
+               on except for the items that are meant to appear.
+               ⚠ CONFORM's label grows to "✓ CONFORMED" when armed. In the
+               body it had `margin-left: auto` and a whole row to itself, so
+               the growth was free; on this packed row it would shove Ref
+               sideways mid-click. `.conform-prerender` now reserves the wider
+               label's box in both states — see app.css. #}
+            <span class="cf-actions fn-on-only">
+              {# Owner QA 2026-07-26 — this was "PRE-RENDER", which named the
+                 mechanism rather than the act, and sat beside no way to undo
+                 it. It is now the CONFORM half of a CONFORM | RAW pair, and
+                 it shows whether it has actually been run.
+                 ARMED = at least one source came back `prematched`, i.e. the
+                 analysis ran and WILL be applied at render. That is a
+                 stronger claim than "the button was clicked", which is why it
+                 reads the card statuses rather than a flag of its own. #}
+              <button type="submit" name="conform_prerender" value="1"
+                      class="chip conform-prerender{% if _cf_armed %} is-armed{% elif _ff_on %} needs-run{% endif %}"
+                      aria-pressed="{{ 'true' if _cf_armed else 'false' }}"
+                      {% if _cf_dis %}disabled title="2-way only"
+                      {% else %}title="Analyse the pair now and arm Conform for the next render{% if _cf_armed %} — currently armed{% endif %}"{% endif %}>
+                {%- if _cf_armed %}✓ CONFORMED{% else %}CONFORM{% endif -%}
+              </button>
+              {# The global RAW. `conform_revert` was ALWAYS global — it reset
+                 every card and switched the mode off — but it was rendered as
+                 a per-card chip, which read as if it undid one source. #}
+              <button type="submit" name="conform_revert" value="1"
+                      class="chip conform-raw"
+                      {% if _cf_dis or (not _cf_armed and not _cf_skipped and state.preprocess.conform_mode == 'off') %}disabled{% endif %}
+                      title="{% if _cf_dis %}2-way only{% else %}Discard the Conform analysis and return every source to raw{% endif %}">RAW</button>
+            </span>
+            <span class="fn-push fn-on-only">
+              <span class="grp {% if _cf_dis %}is-disabled{% endif %}" {% if _cf_dis %}title="2-way only"{% endif %}>
+                <span class="lbl">Ref</span>
+                <div class="seg {% if _cf_dis %}is-disabled{% endif %}" title="{{ _s0 }} ▸ {{ _s1 }} · {{ _s1 }} ▸ {{ _s0 }}">
+                  {% for v, label in [('middle','Meet'),('first','▸' ~ _s0),('second','▸' ~ _s1)] %}
+                    <button type="submit" name="conform_reference" value="{{ v }}"
+                            class="opt {% if state.preprocess.conform_reference == v %}is-active{% endif %}"
+                            {% if _cf_dis %}disabled title="2-way only"{% endif %}>{{ label }}</button>
+                  {% endfor %}
+                </div>
+              </span>
+            </span>
+            <span class="fn-sum">bypassed</span>
+            <button type="button" class="collapse-chev" aria-expanded="true"
+                    aria-label="Collapse or expand Freq Follow">⌄</button>
+          </div>
+          <div class="fn-body">
+            {# .conform-strength-slider is display:contents here — the wrapper
+               stays because tests/test_ui_qa_2026_07_11.py asserts on it. #}
+            <div class="conform-strength-slider {% if _cf_dis %}is-disabled{% endif %}"
+                 {% if _cf_dis %}title="2-way only"{% endif %}>
+              {{ slider('conform_strength', state.preprocess.conform_strength, 'Strength', min=0, max=1, disabled=_cf_dis) }}
+            </div>
+            {# Owner QA 2026-08-13 — "nudge protect source up to where smooth
+               is and push smooth over to be sense's neighbour". Protect
+               Source takes the label column's x, on the row Smooth used to
+               own; Smooth joins Sense as a matched LBL+NUM pair against the
+               right edge. Smooth is a `.lbl` here, not a `.fn-lbl`: it is now
+               Sense's neighbour and the two have to read as one pair, and
+               `.fn-lbl` is the 76px grid-column-1 label style.
+
+               ⚠ `.fn-full` (grid-column: 1 / span 3), not the old
+               `.fn-lbl` + `.fn-ctl.wide` pair. "Protect Source" measures
+               124px and `--w-lbl-col` is 76px, so it cannot live in column 1
+               — it would have overflowed its cell into the gap. Spanning the
+               row keeps the LEFT edge on the same axis as Strength's label
+               and the RIGHT edge on the same axis as Strength's value, which
+               is what the three-column grid was buying us in the first
+               place. #}
+            <div class="fn-full">
+              <button type="submit" name="conform_pitch_protect" value="{{ '0' if state.preprocess.conform_pitch_protect else '1' }}"
+                      class="cbox {% if state.preprocess.conform_pitch_protect %}is-on{% endif %}{% if _cf_dis %} is-disabled{% endif %}"
+                      {% if _cf_dis %}disabled title="2-way only"{% endif %}>
+                <span class="box"></span>Protect Source</button>
+              {# .flex-push, not an inline style — avoid static
+                 style attributes (tests/test_f2_5_inline_style_sweep.py). #}
+              <span class="cf-nums flex-push">
+                <span class="lbl">Smooth</span>
+                {{ num('conform_smooth', state.preprocess.conform_smooth, 'compact', '0.01', disabled=_cf_dis, min_v=0, max_v=1) }}
+                <span class="lbl">Sense</span>
+                {{ num('conform_pitch_sensitivity', state.preprocess.conform_pitch_sensitivity, 'compact', '0.1', disabled=_cf_dis, min_v=0, max_v=10) }}
+              </span>
+            </div>
+            <div class="fn-full">
+              {# Owner QA 2026-07-27 — the sweep used to sit inline beside the
+                 CONFORM | RAW pair, so appearing it pushed them sideways
+                 mid-click. It was moved to its own row, on the same line as
+                 the readout, exactly as the owner asked. The buttons have
+                 since moved again — up into .fn-head (2026-08-13) — so the
+                 two are no longer even siblings, but the reasoning below is
+                 what keeps THIS row from moving the rows above it.
+                 `.cf-status` is rendered UNCONDITIONALLY and holds a fixed
+                 one-line height: empty at rest, sweep while running, notes
+                 when armed. Three states, one height, so nothing above it can
+                 move at any point in the cycle. The old markup had two
+                 separate reflow sources — this element appearing, and the
+                 summary appearing after a successful run. #}
+              <div class="cf-status">
+                <span class="busy-ind" aria-hidden="true"></span>
+                {# The per-source notes the cards used to carry, in one line. #}
+                {% if _cf_armed or _cf_skipped %}
+                  <span class="conform-summary">
+                    {%- for s_ in state.sources if s_.conform_status != 'raw' -%}
+                      {%- if not loop.first %} · {% endif -%}
+                      <span class="cf-src{% if s_.conform_status == 'skipped' %} is-skipped{% endif %}">{{ s_.id }}</span>
+                      {{ s_.conform_note or s_.conform_status }}
+                    {%- endfor -%}
+                  </span>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    {# The Modulation Matrix panel MOVED from here to column 3,
+       where it joins the FX chain as the one unified "FX + motion" surface
+       (owner). It travels unedited; see _fx_inline.html. #}
+  </div>
+
+
+
+  {# ── Col 3 · FX + motion — the modulation matrix and the
+     effect chain as ONE surface. It must come BEFORE the workflow column in
+     the DOM: the grid is `356 | 1fr | 356 | 320` and the `order` rules that
+     used to reshuffle these went with the view system, so auto-placement now
+     follows document order — DOM order IS visual order. With the two the
+     other way round, the workflow column landed in the 356px FX track and
+     the FX column in the 320px workflow track. #}
+  {% include '_fx_inline.html' %}
+
+  {# ── Col 4 · workflow — action rail, output cards, render history ── #}
+  <div class="col workflow-col">
+    {% include '_action_rail.html' %}
+    {# Output slot. The MORPH | EFFECT chooser that sat here is DELETED with
+       the view system: it only ever appeared in the
+       BOTH view, it was client-side state rather than a real control, and its
+       delegated handler went with the view block — so leaving the buttons
+       would leave two dead controls, now unhidden because the CSS that hid
+       them went too. Both output cards simply render. The RENDER-SOURCE
+       toggle that replaces its intent deliberately uses a DIFFERENT
+       class: app_v2.js's view block used to preventDefault every click on
+       `.out-toggle .opt`, and reusing the class would have been a trap for
+       whoever restores it. #}
+    {# ONE output card. _master_panel.html is no longer a
+       sibling here: it is a strip INSIDE the output card (it still keeps
+       id="master-panel" for its OOB swap). #}
+    <div class="output-slot">
+      {% include '_morph_output_panel.html' %}
+    </div>
+    {# The two render comparison slots sit
+       between the output card and the generation log because that is what they
+       are between: the card is what you hold FROM, and the log is the
+       settings-only surface that could never answer "does the new one sound
+       better". #}
+    {% include '_render_slots.html' %}
+    {% include '_render_history.html' %}
+  </div>
+
+
+</div>
+{% endblock %}

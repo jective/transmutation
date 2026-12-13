@@ -1,0 +1,26 @@
+{# _fx_pane_saturation.html · Params → readout, inside the
+   chain row's accordion pane. Head and curve graph deleted. #}
+{% from '_macros.html' import num %}
+
+<form class="fx-pane-form" method="post" hx-push-url="false" action="{{ url_for('set_fx_params', id=item.id) }}"
+      onchange="this.requestSubmit()">
+  <div class="fx-params">
+    <label class="fx-field"><span class="lbl">Mode</span>
+      <div class="v-row"><select name="mode" class="input fx-mode-select" onchange="this.form.requestSubmit()">
+        {% for m in ['tape', 'tube', 'clipper'] %}
+          <option value="{{ m }}" {% if item.params.mode == m %}selected{% endif %}>{{ m|upper }}</option>
+        {% endfor %}
+      </select></div></label>
+    <label class="fx-field"><span class="lbl">Drive</span>
+      <div class="v-row">{{ num('drive', item.params.drive, 'wide', '0.01') }}</div></label>
+    <label class="fx-field"><span class="lbl">Mix</span>
+      <div class="v-row">{{ num('mix', item.params.mix, 'wide', '0.01') }}</div></label>
+  </div>
+
+  <div class="fx-readout">
+    <div class="ro-cell"><span class="k">chain in</span><span class="v">{{ '%.1f' % item.readout.in_db }} dB</span></div>
+    <div class="ro-cell"><span class="k">chain out</span><span class="v">{{ '%.1f' % item.readout.out_db }} dB</span></div>
+    <div class="ro-cell"><span class="k">chain peak</span><span class="v">{{ '%.1f' % item.readout.peak_db }} dB</span></div>
+    <div class="ro-cell"><span class="k">crest</span><span class="v">{{ '%.1f' % item.readout.crest_db }} dB</span></div>
+  </div>
+</form>

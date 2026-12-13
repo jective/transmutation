@@ -1,0 +1,36 @@
+{# ──────────────────────────────────────────────────────────
+   _engine_xy_automation.html · the XY automation enable/disable toggle.
+
+   Extracted from morph.html 2026-08-14 so POST /set/xy/preset can re-render
+   it out-of-band. Applying a pad path sets xy_automation = True (a path the
+   render does not follow is not a preset), which means this control has to
+   change from "nothing" to DISABLE AUTOMATION at that moment — and it did not,
+   because the route answers with the #engine-canvas fragment and this lives
+   outside it. Same defect as the automation lanes the owner reported; this one
+   is just quieter.
+
+   Two-state toggle. Once a recording exists (xy_envelopes populated on
+   BOTH axes) the user can A/B between recorded motion and the static pad
+   position. The old single-state UI showed CLEAR AUTOMATION only while
+   automation was on, so clicking it removed the only path back.
+
+   Renders nothing at all when there is no recording and no automation, which
+   is why the OOB swap in _engine_xy_preset_response.html targets the wrapper
+   span rather than anything in here.
+
+   Required context: engine.xy_automation, engine.xy_envelopes.{x,y}
+─────────────────────────────────────────────────────────── #}
+{% set _has_envs = engine.xy_envelopes and engine.xy_envelopes.x and engine.xy_envelopes.y %}
+{% if engine.xy_automation %}
+<form class="xy-automation-form" method="post" hx-push-url="false" action="{{ url_for('set_xy_automation') }}">
+  <input type="hidden" name="enabled" value="0">
+  <button type="submit" class="chip ghost sm"
+          title="Disable recorded automation (pad stays at the static position, recording is preserved for re-enable)">DISABLE AUTOMATION</button>
+</form>
+{% elif _has_envs %}
+<form class="xy-automation-form" method="post" hx-push-url="false" action="{{ url_for('set_xy_automation') }}">
+  <input type="hidden" name="enabled" value="1">
+  <button type="submit" class="chip ghost sm"
+          title="Re-enable the recorded XY automation (resumes the saved motion)">ENABLE AUTOMATION</button>
+</form>
+{% endif %}
