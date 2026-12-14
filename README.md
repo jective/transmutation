@@ -48,7 +48,7 @@ The user guide opens from the **?** link in the app, and is in this repository a
 
 The sample pack is an optional download of sounds to morph: foley recordings, synth and drum sounds made with Jective instruments, and taonga pūoro.
 
-The taonga pūoro recordings are shared with the players' permission. Credit: **Hauora tira puoro**.
+The taonga pūoro recordings are shared with the players' permission. Credit: **Hauora Tira Pūoro**.
 
 ## Run from source
 
